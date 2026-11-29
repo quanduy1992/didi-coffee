@@ -117,6 +117,9 @@
       overflow: hidden;
     }
     #reader { width: 100%; border-radius: 10px; overflow: hidden; }
+    #reader video {
+      filter: contrast(1.5) grayscale(100%);
+    }
     .cam-placeholder { padding: 12px 8px; }
     .cam-placeholder h3 { margin: 8px 0 6px; font-size: 16px; }
     .cam-placeholder p { margin: 0 0 14px; font-size: 12.5px; opacity: 0.85; max-width: 300px; }
@@ -344,6 +347,9 @@
     let lastScanCode = "";
     let lastScanTime = 0;
     let historyLogs = [];
+    let contrastScannerTimer = null;
+    let contrastCanvas = null;
+    let contrastCtx = null;
 
     // --- DOM ELEMENTS ---
     const qtyInput = document.getElementById("qtyInput");
@@ -542,21 +548,78 @@
       renderHistory();
     });
 
+    // --- BỘ QUÉT TĂNG TƯƠNG PHẢN CHO THẺ IN NHẠT ---
+    function startContrastPass() {
+      stopContrastPass();
+      if (!contrastCanvas) {
+        contrastCanvas = document.createElement("canvas");
+        contrastCtx = contrastCanvas.getContext("2d", { willReadFrequently: true });
+      }
+      contrastScannerTimer = setInterval(() => {
+        if (!isScanning || !html5QrCode) return;
+        const videoEl = document.querySelector("#reader video");
+        if (!videoEl || videoEl.readyState < 2 || !videoEl.videoWidth || !videoEl.videoHeight) return;
+
+        const cropSize = Math.min(videoEl.videoWidth, videoEl.videoHeight) * 0.72;
+        const sx = (videoEl.videoWidth - cropSize) / 2;
+        const sy = (videoEl.videoHeight - cropSize) / 2;
+
+        contrastCanvas.width = 480;
+        contrastCanvas.height = 480;
+        contrastCtx.save();
+        contrastCtx.filter = "contrast(185%) brightness(1.05) grayscale(100%)";
+        contrastCtx.drawImage(videoEl, sx, sy, cropSize, cropSize, 0, 0, 480, 480);
+        contrastCtx.restore();
+
+        contrastCanvas.toBlob((blob) => {
+          if (!blob || !isScanning || !html5QrCode) return;
+          const file = new File([blob], "qr-frame.png", { type: "image/png" });
+          html5QrCode.scanFile(file, false)
+            .then((decodedText) => sendPointsToSheet(decodedText))
+            .catch(() => {});
+        }, "image/png", 0.9);
+      }, 220);
+    }
+
+    function stopContrastPass() {
+      if (contrastScannerTimer) {
+        clearInterval(contrastScannerTimer);
+        contrastScannerTimer = null;
+      }
+    }
+
     // --- CAMERA QR ---
     async function startCamera() {
       if (isScanning) return;
       try {
         document.getElementById("camPlaceholder").style.display = "none";
-        if (!html5QrCode) html5QrCode = new Html5Qrcode("reader");
+        if (!html5QrCode) {
+          html5QrCode = new Html5Qrcode("reader", {
+            verbose: false,
+            experimentalFeatures: { useBarCodeDetectorIfSupported: true }
+          });
+        }
+        const camConfig = {
+          fps: 18,
+          qrbox: { width: 250, height: 250 },
+          disableFlip: false,
+          videoConstraints: {
+            facingMode: { ideal: "environment" },
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
+          }
+        };
         await html5QrCode.start(
           { facingMode: "environment" },
-          { fps: 12, qrbox: { width: 220, height: 220 } },
+          camConfig,
           (decodedText) => sendPointsToSheet(decodedText),
           () => {}
         );
         isScanning = true;
         btnStopCam.style.display = "inline-block";
+        startContrastPass();
       } catch (err) {
+        stopContrastPass();
         document.getElementById("camPlaceholder").style.display = "block";
         btnStopCam.style.display = "none";
         alert("Không mở được camera. Ông kiểm tra quyền Camera trên trình duyệt nhé!");
@@ -564,6 +627,7 @@
     }
 
     async function stopCamera() {
+      stopContrastPass();
       if (!isScanning || !html5QrCode) return;
       try {
         await html5QrCode.stop();
