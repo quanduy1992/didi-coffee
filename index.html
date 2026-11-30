@@ -217,7 +217,8 @@
         }
 
         /* --- BỔ SUNG: THẺ ĐỔI CF NGAY SAU CHỖ TÍCH ĐIỂM / QUÀ --- */
-        .view-redeem-cf {
+        .view-redeem-cf,
+        .view-card-btn {
             display: block;
             text-decoration: none;
             position: relative;
@@ -238,7 +239,16 @@
         .view-redeem-cf::before {
             content: "☕ ";
         }
-        .view-redeem-cf:active {
+        .view-card-btn {
+            cursor: pointer;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        .view-card-btn::before {
+            content: "🪪 ";
+        }
+        .view-redeem-cf:active,
+        .view-card-btn:active {
             transform: scale(0.99);
         }
 
@@ -440,7 +450,7 @@
             <a href="doi-qua.html?from=webs" class="nav-item"><i>🎁</i> Xem quà</a>
         </div>
         <br><br><span style="color:#007b16;font-weight:bold;">15 điểm = 1 ly hay dùng</span>-->
-        <br><span style="color:#990900;font-weight:bold;">Quét mã đổi điểm trong thẻ TV</span>
+        <span style="color:#990900;font-weight:bold;">Quét mã đổi điểm trong thẻ TV</span>
     </div>
 
     <script src="config.js"></script> 
@@ -603,6 +613,26 @@
             updateViewRedeemCfLink(resData, fallbackCode);
         }
 
+        // --- BỔ SUNG: TẢI LẠI TRANG 1 LẦN ĐỂ VÀO XEM THẺ TÍCH ĐIỂM ---
+        function reloadToViewCard(code) {
+            try {
+                const cleanCode = (code || "").trim().toUpperCase();
+                const urlObj = new URL(window.location.href);
+                if (cleanCode && !urlObj.searchParams.get('code')) {
+                    urlObj.searchParams.set('code', cleanCode);
+                }
+                const savedKey = (typeof sessionStorage !== "undefined")
+                    ? (sessionStorage.getItem('didi_active_view_key') || "").trim()
+                    : "";
+                if (savedKey && !urlObj.searchParams.get('key')) {
+                    urlObj.searchParams.set('key', savedKey);
+                }
+                window.location.replace(urlObj.toString());
+            } catch (err) {
+                window.location.reload();
+            }
+        }
+
         // --- BỔ SUNG: HIỂN THỊ KẾT QUẢ KHI LUỒNG `key` CHẠY TÍCH ĐIỂM ---
         function renderKeyScanResult(resData, fallbackCode) {
             const resultDiv = document.getElementById('result');
@@ -630,6 +660,7 @@
                     ${added > 0 ? `<div style="margin-top:4px;font-weight:800;color:#007b16;">Đã cộng: +${added} điểm</div>` : ""}
                     <span class="time">Thời gian: ${timeStr}</span>
                     <span class="points-info">Số điểm hiện tại: <span>${points}</span></span>
+                    <button type="button" class="view-card-btn" onclick="reloadToViewCard('${code.replace(/'/g, "\\'")}')">Xem thẻ tích điểm</button>
                 </div>
             `;
         }
