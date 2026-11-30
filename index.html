@@ -536,8 +536,15 @@
             );
             const daNhanQua = Boolean(String(rawGiftStatus || "").trim());
 
+            const giftBoxEl = document.querySelector('.view-tet-gift');
+            const giftNoteEl = document.querySelector('.view-tet-gift-note');
+
             if (daNhanQua) {
-                tetGift = "Bạn đã nhận quà";
+                if (giftBoxEl) giftBoxEl.style.display = 'none';
+                if (giftNoteEl) giftNoteEl.style.display = 'none';
+            } else {
+                if (giftBoxEl) giftBoxEl.style.display = '';
+                if (giftNoteEl) giftNoteEl.style.display = '';
             }
 
             document.getElementById('viewCustName').innerText = name;
@@ -545,6 +552,7 @@
             document.getElementById('viewCustMeta').innerText = "SĐT: " + phone + " • Mã KH: " + code;
             document.getElementById('viewCustPoints').innerText = points + " điểm";
             document.getElementById('viewTetGiftValue').innerText = tetGift;
+
             // --- BỔ SUNG KIỂM TRA TRẠNG THÁI VIP TỪ DỮ LIỆU TRẢ VỀ ---
             const isVipCustomer = !!(
                 resData && (
@@ -559,8 +567,7 @@
                 profileCardEl.classList.toggle('is-vip', isVipCustomer);
             }
 
-            const giftBoxEl = document.querySelector('.view-tet-gift');
-            if (giftBoxEl) {
+            if (giftBoxEl && !daNhanQua) {
                 const isVipGift = String(tetGift).trim().toUpperCase() !== "1 LY CF" && String(tetGift).trim() !== "Chưa có quà";
                 giftBoxEl.style.opacity = isVipGift ? "1" : "0.92";
             }
