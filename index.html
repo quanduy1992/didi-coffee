@@ -192,6 +192,15 @@
             animation: tet-shine 3.2s infinite ease-in-out;
             pointer-events: none;
         }
+        .view-tet-gift-status {
+            margin-top: 4px;
+            font-size: 11px;
+            font-style: normal;
+            font-weight: 600;
+            color: #ffecb3;
+            text-align: center;
+            letter-spacing: 0.2px;
+        }
         #viewTetGiftValue {
             display: inline-block;
             margin-left: 3px;
@@ -400,7 +409,7 @@
                     <div style="font-size: 12px; color: #5d4037; font-weight: 700;">SỐ ĐIỂM HIỆN TẠI</div>
                     <div class="view-points-num" id="viewCustPoints">0</div>
                     <div class="view-vip-note" id="viewVipNote">✨ Đặc quyền hội viên VIP Di Di Coffee</div>
-                    <div class="view-tet-gift">Quà tết hiện tại: <span id="viewTetGiftValue">---</span></div>
+                    <div class="view-tet-gift">Quà tết hiện tại: <span id="viewTetGiftValue">---</span><div class="view-tet-gift-status" id="viewTetGiftStatus">Chưa nhận quà tết</div></div>
                     <div class="view-tet-gift-note" style="font-size: 13px; color: #0802ff; margin-top: 4px; text-align: center; font-style: italic;">* Quà cập nhật theo điểm tích lũy.</div>
                 </div>
                 <a id="viewRedeemCfBtn" class="view-redeem-cf" href="">Đổi Cà Phê</a>
@@ -527,11 +536,29 @@
 
             const history = Array.isArray(resData.history) ? resData.history : [];
 
+            // --- BỔ SUNG TRẠNG THÁI ĐÃ NHẬN / CHƯA NHẬN QUÀ TẾT ---
+            const rawGiftStatus = (
+                resData.trangThaiQuaTet !== undefined ? resData.trangThaiQuaTet :
+                (resData.quaTetStatus !== undefined ? resData.quaTetStatus :
+                (resData.giftStatus !== undefined ? resData.giftStatus :
+                (resData.statusGift !== undefined ? resData.statusGift : "")))
+            );
+            const daNhanQua = Boolean(String(rawGiftStatus || "").trim());
+
+            if (daNhanQua) {
+                tetGift = "Bạn đã nhận quà";
+            }
+
             document.getElementById('viewCustName').innerText = name;
             document.getElementById('viewCustVnd').innerText = vndText;
             document.getElementById('viewCustMeta').innerText = "SĐT: " + phone + " • Mã KH: " + code;
             document.getElementById('viewCustPoints').innerText = points + " điểm";
             document.getElementById('viewTetGiftValue').innerText = tetGift;
+
+            const tetGiftStatusEl = document.getElementById('viewTetGiftStatus');
+            if (tetGiftStatusEl) {
+                tetGiftStatusEl.innerText = daNhanQua ? "Đã nhận quà tết" : "Chưa nhận quà tết";
+            }
 
             // --- BỔ SUNG KIỂM TRA TRẠNG THÁI VIP TỪ DỮ LIỆU TRẢ VỀ ---
             const isVipCustomer = !!(
