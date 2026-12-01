@@ -217,7 +217,8 @@
         }
 
         /* --- BỔ SUNG: THẺ ĐỔI CF NGAY SAU CHỖ TÍCH ĐIỂM / QUÀ --- */
-        .view-redeem-cf {
+        .view-redeem-cf,
+        .view-card-btn {
             display: block;
             text-decoration: none;
             position: relative;
@@ -238,7 +239,16 @@
         .view-redeem-cf::before {
             content: "☕ ";
         }
-        .view-redeem-cf:active {
+        .view-card-btn {
+            cursor: pointer;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        .view-card-btn::before {
+            content: "🪪 ";
+        }
+        .view-redeem-cf:active,
+        .view-card-btn:active {
             transform: scale(0.99);
         }
 
@@ -432,14 +442,14 @@
             <span id="currentPoints">0</span>
         </div> 
         <div id="result"></div>        
-        <div class="nav-menu">
-            <!--<a href="index.html" class="nav-item active"><i>⭐</i> Tích điểm</a>
+        <!--<div class="nav-menu">
+            <a href="index.html" class="nav-item active"><i>⭐</i> Tích điểm</a>
             <a href="danhsach.html" class="nav-item"><i>📜</i> Danh sách</a>
-            <a href="vong-quay.html" class="nav-item"><i>🎡</i> Quay thưởng</a>-->
-            <!--<a href="doi-qua.html" class="nav-item"><i>🎁</i> Đổi CF</a>-->
-            <!-- <a href="doi-qua.html?from=webs" class="nav-item"><i>🎁</i> Xem quà</a>-->
+            <a href="vong-quay.html" class="nav-item"><i>🎡</i> Quay thưởng</a>
+            <a href="doi-qua.html" class="nav-item"><i>🎁</i> Đổi CF</a>
+            <a href="doi-qua.html?from=webs" class="nav-item"><i>🎁</i> Xem quà</a>
         </div>
-        <!-- <br><br><span style="color:#007b16;font-weight:bold;">15 điểm = 1 ly hay dùng</span>-->
+        <br><br><span style="color:#007b16;font-weight:bold;">15 điểm = 1 ly hay dùng</span>-->
         <br><span style="color:#990900;font-weight:bold;">Quét mã đổi điểm trong thẻ TV</span>
     </div>
 
@@ -527,6 +537,26 @@
 
             const history = Array.isArray(resData.history) ? resData.history : [];
 
+            // --- BỔ SUNG TRẠNG THÁI ĐÃ NHẬN / CHƯA NHẬN QUÀ TẾT ---
+            const rawGiftStatus = (
+                resData.trangThaiQuaTet !== undefined ? resData.trangThaiQuaTet :
+                (resData.quaTetStatus !== undefined ? resData.quaTetStatus :
+                (resData.giftStatus !== undefined ? resData.giftStatus :
+                (resData.statusGift !== undefined ? resData.statusGift : "")))
+            );
+            const daNhanQua = Boolean(String(rawGiftStatus || "").trim());
+
+            const giftBoxEl = document.querySelector('.view-tet-gift');
+            const giftNoteEl = document.querySelector('.view-tet-gift-note');
+
+            if (daNhanQua) {
+                if (giftBoxEl) giftBoxEl.style.display = 'none';
+                if (giftNoteEl) giftNoteEl.style.display = 'none';
+            } else {
+                if (giftBoxEl) giftBoxEl.style.display = '';
+                if (giftNoteEl) giftNoteEl.style.display = '';
+            }
+
             document.getElementById('viewCustName').innerText = name;
             document.getElementById('viewCustVnd').innerText = vndText;
             document.getElementById('viewCustMeta').innerText = "SĐT: " + phone + " • Mã KH: " + code;
@@ -547,8 +577,7 @@
                 profileCardEl.classList.toggle('is-vip', isVipCustomer);
             }
 
-            const giftBoxEl = document.querySelector('.view-tet-gift');
-            if (giftBoxEl) {
+            if (giftBoxEl && !daNhanQua) {
                 const isVipGift = String(tetGift).trim().toUpperCase() !== "1 LY CF" && String(tetGift).trim() !== "Chưa có quà";
                 giftBoxEl.style.opacity = isVipGift ? "1" : "0.92";
             }
@@ -583,7 +612,6 @@
             }
             updateViewRedeemCfLink(resData, fallbackCode);
         }
-
         // --- BỔ SUNG: HIỂN THỊ KẾT QUẢ KHI LUỒNG `key` CHẠY TÍCH ĐIỂM ---
         function renderKeyScanResult(resData, fallbackCode) {
             const resultDiv = document.getElementById('result');
@@ -611,6 +639,7 @@
                     ${added > 0 ? `<div style="margin-top:4px;font-weight:800;color:#007b16;">Đã cộng: +${added} điểm</div>` : ""}
                     <span class="time">Thời gian: ${timeStr}</span>
                     <span class="points-info">Số điểm hiện tại: <span>${points}</span></span>
+                    <button type="button" class="view-card-btn" onclick="window.location.reload()">Xem thẻ tích điểm</button>
                 </div>
             `;
         }
