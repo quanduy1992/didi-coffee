@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>DI DI COFFEE - Vòng Quay May Mắn</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0">
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js" async></script>
+    <style>
+        #wheel-container {
+            position: relative;
+            width: 300px;
+            margin: 20px auto;
+            z-index: 10 !important;
+        }
+        #wheel {
+            width: 100%;
+            height: auto;
+            transition: transform 4s cubic-bezier(0.15, 0, 0.15, 1);
+            border-radius: 50%;
+            box-shadow: 0 0 15px rgba(0,0,0,0.2);
+            display: block;
+        }
+        #pointer {
+            position: absolute;
+            top: -15px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 30px;
+            height: 40px;
+            background: #d32f2f;
+            clip-path: polygon(50% 100%, 0 0, 100% 0);
+            z-index: 11;
+            border-bottom: 2px solid #fff;
+        }
+    </style>
+</head>
+<body>
+    <div class="card"> 
+        <h2 id="shopTitle">🎡 VÒNG QUAY DI DI</h2>
+        <p id="sub-title" style="color: #8d6e63; font-size: 14px; margin-top: -10px;">Đang tải cấu hình...</p>
+        
+        <div id="wheel-container">
+            <div id="pointer"></div>
+            <canvas id="wheel" width="300" height="300"></canvas>
+        </div>
+
+        <div id="pointDisplay" style="text-align: center; margin: 10px 0; font-weight: bold;"></div>
+
+        <div class="controls" id="form-input">
+            <label>Số điện thoại:</label>
+            <input type="tel" id="phone" placeholder="Nhập số điện thoại để quay" oninput="checkPointRealtime()" style="width:100%; padding:10px; margin:10px 0;">
+            <!-- Đồng hồ đếm ngược vòng quay -->
+            <div id="countdown-timer" style="text-align: center; margin: 10px 0; font-family: Arial, sans-serif;">
+                <span style="font-size: 13px; font-weight: bold; color: #5d4037; display: block; margin-bottom: 5px;">⏳ Vòng quay mở sau:</span>
+                <div style="display: inline-flex; gap: 8px; font-weight: bold;">
+                    <div style="background: #d32f2f; color: white; padding: 5px 8px; border-radius: 4px; min-width: 35px;"><span id="days">00</span><br><sub style="font-size: 9px; font-weight: normal;">Ngày</sub></div>
+                    <div style="background: #d32f2f; color: white; padding: 5px 8px; border-radius: 4px; min-width: 35px;"><span id="hours">00</span><br><sub style="font-size: 9px; font-weight: normal;">Giờ</sub></div>
+                    <div style="background: #d32f2f; color: white; padding: 5px 8px; border-radius: 4px; min-width: 35px;"><span id="minutes">00</span><br><sub style="font-size: 9px; font-weight: normal;">Phút</sub></div>
+                    <div style="background: #d32f2f; color: white; padding: 5px 8px; border-radius: 4px; min-width: 35px;"><span id="seconds">00</span><br><sub style="font-size: 9px; font-weight: normal;">Giây</sub></div>
+                </div>
+            </div>
+            <!-- Nút QUAY NGAY và QUAY THỬ hiện sẵn nhưng bị khóa mờ -->
+            <button id="spinBtn" onclick="checkAndSpin()" disabled style="width: 100%; opacity: 0.5; cursor: not-allowed;">QUAY NGAY</button>
+            <!-- <button id="testBtn" onclick="testSpin()" style="width: 100%; margin-top: 8px; background-color: #795548; color: white; display: block;"></button> -->
+        </div>
+
+        <div id="result"></div>
+
+        <div class="nav-menu">
+            <a href="index.html" class="nav-item"><i>⭐</i> Tích điểm</a>
+            <a href="danhsach.html" class="nav-item"><i>📜</i> Danh sách</a>
+            <a href="vong-quay.html" class="nav-item active"><i>🎡</i> Quay thưởng</a>
+        </div>
+    </div>
+
+    <script src="config.js"></script>
+    <script>
+        const scriptURL = CONFIG.SCRIPT_URL;
+        const spinPoints = CONFIG.SPIN_POINTS || 200;
+        const TARGET_TIME = new Date('2026-11-27T00:00:00').getTime();
+        let isProcessing = false;
+        let currentClientPoints = 0; 
+        let currentCustomerName = ""; 
+        let currentRealSpinCount = 0; // Biến lưu số lần đã quay thật từ sheet
+
+        const GIFTS = ["Tặng 20 ly", "Tặng 5 Ly", "Tặng 40 ly", "Giỏ quà tết", "Tặng 10 ly", "Tặng 30 Ly", "Tặng 50 ly", "Giỏ quà tết"];
+        const COLORS = ["#d32f2f", "#f1c40f", "#d32f2f", "#f1c40f","#d32f2f", "#f1c40f", "#d32f2f", "#f1c40f"];
+        
+        // Tỷ lệ dành riêng cho QUAY THỬ (Chia đều tỷ lệ)
+        const TEST_GIFT_DATA = [
+            { name: "Tặng 20 ly", weight: 24 }, 
+            { name: "Tặng 5 ly", weight: 30 }, 
+            { name: "Tặng 40 ly", weight: 2 }, 
+            { name: "Giỏ quà tết", weight: 1 },
+            { name: "Tặng 10 ly", weight: 30 }, 
+            { name: "Tặng 30 ly", weight: 10 }, 
+            { name: "Tặng 50 ly", weight: 2 }, 
+            { name: "Giỏ quà tết", weight: 1 }
+        ];
+
+        // Tỷ lệ QUAY THẬT LẦN ĐẦU (100% Giỏ quà tết)
+        const GIFT_DATA = [
+            { name: "Tặng 20 ly", weight: 0 }, 
+            { name: "Tặng 5 ly", weight: 0 }, 
+            { name: "Tặng 40 ly", weight: 0 }, 
+            { name: "Giỏ quà tết", weight: 50 },
+            { name: "Tặng 10 ly", weight: 0 }, 
+            { name: "Tặng 30 ly", weight: 0 }, 
+            { name: "Tặng 50 ly", weight: 0 }, 
+            { name: "Giỏ quà tết", weight: 50 }
+        ];
+
+        // Tỷ lệ QUAY THẬT TỪ LẦN 2 TRỞ ĐI (Tỷ lệ bình thường)
+        const NORMAL_GIFT_DATA = [
+            { name: "Tặng 20 ly", weight: 0 }, 
+            { name: "Tặng 5 ly", weight: 100 }, 
+            { name: "Tặng 40 ly", weight: 0 }, 
+            { name: "Giỏ quà tết", weight: 0 },
+            { name: "Tặng 10 ly", weight: 0 }, 
+            { name: "Tặng 30 ly", weight: 0 }, 
+            { name: "Tặng 50 ly", weight: 0 }, 
+            { name: "Giỏ quà tết", weight: 0 }
+        ];
+
+        let currentRotation = 0;
+
+        function drawWheel() {
+            const canvas = document.getElementById('wheel');
+            const ctx = canvas.getContext('2d');
+            const arc = (Math.PI * 2) / GIFTS.length;
+            ctx.clearRect(0, 0, 300, 300);
+            ctx.save();
+            ctx.translate(150, 150);
+            ctx.rotate(-Math.PI / 2); 
+            ctx.translate(-150, -150);
+            GIFTS.forEach((gift, i) => {
+                ctx.beginPath();
+                ctx.fillStyle = COLORS[i];
+                ctx.moveTo(150, 150);
+                ctx.arc(150, 150, 145, i * arc, (i + 1) * arc);
+                ctx.fill();
+                ctx.strokeStyle = "#fff";
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                ctx.save();
+                ctx.fillStyle = COLORS[i] === "#f1c40f" ? "#d32f2f" : "white";
+                ctx.font = "bold 13px Arial";
+                ctx.translate(150, 150);
+                ctx.rotate(i * arc + arc / 2);
+                ctx.textAlign = "right";
+                ctx.fillText(gift, 130, 5);
+                ctx.restore();
+            });
+            ctx.restore();
+            ctx.beginPath();
+            ctx.arc(150, 150, 15, 0, Math.PI * 2);
+            ctx.fillStyle = "#fff";
+            ctx.fill();
+            ctx.stroke();
+        }
+
+        window.onload = function() {
+            drawWheel();
+            if (typeof CONFIG !== 'undefined' && CONFIG.SHOP_NAME) {
+                document.getElementById('shopTitle').innerText = "🎡 " + CONFIG.SHOP_NAME;
+                document.getElementById('sub-title').innerText = `Đổi ${spinPoints} điểm còn lại = 1 lượt quay`;
+            }
+            const savedPhone = localStorage.getItem('didi_customer_phone') || localStorage.getItem('userPhone');
+            if (savedPhone) {
+                document.getElementById('phone').value = savedPhone;
+                checkPointRealtime();
+            }
+        };
+
+        // Hàm kiểm tra điểm và đồng thời lấy số lần đã quay thật từ Trang tính 1
+        function checkPointRealtime() {
+            if (isProcessing) return;
+            const phone = document.getElementById('phone').value.trim();
+            const btn = document.getElementById('spinBtn');
+            const display = document.getElementById('pointDisplay');
+
+            if (phone.length >= 10) {
+                display.innerHTML = "⏳ Đang kiểm tra thông tin...";
+                
+                // 1. Giữ nguyên lệnh check điểm cũ
+                fetch(`${scriptURL}?action=get_points_new&phone=${phone}`)
+                    .then(res => res.json())
+                    .then(data => {
+                        currentClientPoints = parseFloat(data.points) || 0;
+                        currentCustomerName = data.name || "Khách";
+                        
+                        display.innerHTML = `Chào <b>${currentCustomerName}</b>! Bạn có: <b>${currentClientPoints}</b> điểm`;
+                        
+                        btn.disabled = currentClientPoints < spinPoints;
+                        btn.innerText = currentClientPoints < spinPoints ? "CHƯA ĐỦ ĐIỂM" : "QUAY NGAY";
+                        if (currentClientPoints >= spinPoints) {
+                            localStorage.setItem('didi_customer_phone', phone);
+                        }
+                    })
+                    .catch(err => {
+                        currentCustomerName = "Khách";
+                        display.innerHTML = "❌ SĐT chưa có điểm tích lũy";
+                        btn.disabled = true;
+                        btn.innerText = "QUAY NGAY";
+                    });
+
+                // 2. BỔ SUNG MỚI: Gọi sang phần 6 (check_spin_count) để đếm từ khóa VONG_QUAY trong Trang tính 1
+                fetch(`${scriptURL}?action=check_spin_count&phone=${phone}`)
+                    .then(res => res.json())
+                    .then(resCount => {
+                        currentRealSpinCount = parseInt(resCount.realSpinCount) || 0;
+                    })
+                    .catch(() => {
+                        currentRealSpinCount = 0;
+                    });
+            } else {
+                currentCustomerName = "";
+                currentRealSpinCount = 0;
+                display.innerHTML = "";
+                btn.disabled = true;
+                btn.innerText = "QUAY NGAY";
+            }
+        }
+
+        // HÀM QUAY THẬT
+        function checkAndSpin() {
+            if (new Date().getTime() < TARGET_TIME) {
+                alert("Vòng quay chưa mở! Vui lòng chờ đến ngày 27/11/2026.");
+                return; 
+            }
+            const phone = document.getElementById('phone').value.trim().replace(/[^0-9]/g, "");
+            const btn = document.getElementById('spinBtn');
+            const resDiv = document.getElementById('result');
+
+            if (phone.length < 10) { 
+                resDiv.innerHTML = "<div class='error'>❌ Vui lòng nhập đúng SĐT!</div>";
+                return; 
+            }
+
+            if (currentClientPoints < spinPoints) {
+                resDiv.innerHTML = `<div class='error'>❌ Không đủ điểm! (Hiện có: ${currentClientPoints}/${spinPoints})</div>`;
+                btn.disabled = true;
+                btn.innerText = "CHƯA ĐỦ ĐIỂM";
+                return;
+            }
+
+            isProcessing = true;
+            btn.disabled = true;
+            document.getElementById('testBtn').disabled = true;
+            btn.innerText = "🎡 ĐANG QUAY...";
+            resDiv.innerHTML = "";
+
+            // Nếu currentRealSpinCount === 0 (chưa có dòng VONG_QUAY nào trên sheet) -> 100% Giỏ quà tết
+            // Từ lần 2 trở đi (>= 1) -> Tỷ lệ bình thường
+            const activeGiftData = currentRealSpinCount === 0 ? GIFT_DATA : NORMAL_GIFT_DATA;
+            
+            // Tăng biến đếm tại chỗ để nếu bấm quay tiếp trong phiên đó sẽ chuyển sang tỷ lệ thường luôn
+            currentRealSpinCount++;
+
+            const totalWeight = activeGiftData.reduce((sum, item) => sum + item.weight, 0);
+            let random = Math.random() * totalWeight;
+            let selectedIndex = 0;
+            for (let i = 0; i < activeGiftData.length; i++) {
+                if (random < activeGiftData[i].weight) { selectedIndex = i; break; }
+                random -= activeGiftData[i].weight;
+            }
+            const giftName = activeGiftData[selectedIndex].name;
+
+            const arc = 360 / GIFTS.length;
+            const targetDegree = 360 - (selectedIndex * arc + arc / 2);
+            currentRotation += 1440 + (targetDegree - (currentRotation % 360) + 360) % 360;
+            document.getElementById('wheel').style.transform = `rotate(${currentRotation}deg)`;
+
+            // Gửi dữ liệu quay thật ngầm lên server (Lưu vào Trang tính 1 với từ khóa VONG_QUAY)
+            fetch(`${scriptURL}?action=vong_quay&phone=${phone}&gift=${encodeURIComponent(giftName)}&points=${spinPoints}`);
+
+            currentClientPoints = Math.max(0, currentClientPoints - spinPoints);
+
+            setTimeout(() => {
+                const now = new Date();
+                const timeStr = now.toLocaleDateString('vi-VN') + " " + now.toLocaleTimeString('vi-VN');
+
+                resDiv.innerHTML = `
+                    <div class="success-box">
+                        <div>${giftName.includes('Chúc') ? '🍀' : '🎉'} ${giftName.toUpperCase()}</div>
+                        <span class="time">Thời gian quay: ${timeStr}</span>
+                        <span class="points-info">Số điểm còn lại: <span>${currentClientPoints}</span></span>
+                    </div>
+                `;
+                
+                if (!giftName.includes("Chúc") && !giftName.includes("-")) {
+                    if (typeof confetti === 'function') {
+                        confetti({ particleCount: 100, spread: 70, origin: { y: 0.6 } });
+                    }
+                }
+
+                document.getElementById('pointDisplay').innerHTML = `Số điểm còn lại: <b>${currentClientPoints}</b> điểm`;
+                
+                isProcessing = false;
+                document.getElementById('testBtn').disabled = false;
+                btn.disabled = currentClientPoints < spinPoints;
+                btn.innerText = currentClientPoints < spinPoints ? "CHƯA ĐỦ ĐIỂM" : "QUAY NGAY";
+            }, 4000);
+        }
+
+        // HÀM QUAY THỬ (Lưu vào LichSuXem, không ảnh hưởng đến số lần quay thật)
+        function testSpin() {
+            const resDiv = document.getElementById('result');
+            const btn = document.getElementById('spinBtn');
+            const testBtn = document.getElementById('testBtn');
+            const phone = document.getElementById('phone').value.trim();
+
+            isProcessing = true;
+            testBtn.disabled = true;
+            btn.disabled = true;
+            testBtn.innerText = "🎡 ĐANG QUAY THỬ...";
+            resDiv.innerHTML = "";
+
+            const totalWeight = TEST_GIFT_DATA.reduce((sum, item) => sum + item.weight, 0);
+            let random = Math.random() * totalWeight;
+            let selectedIndex = 0;
+            for (let i = 0; i < TEST_GIFT_DATA.length; i++) {
+                if (random < TEST_GIFT_DATA[i].weight) { selectedIndex = i; break; }
+                random -= TEST_GIFT_DATA[i].weight;
+            }
+            const giftName = TEST_GIFT_DATA[selectedIndex].name;
+
+            const arc = 360 / GIFTS.length;
+            const targetDegree = 360 - (selectedIndex * arc + arc / 2);
+            currentRotation += 1440 + (targetDegree - (currentRotation % 360) + 360) % 360;
+            document.getElementById('wheel').style.transform = `rotate(${currentRotation}deg)`;
+
+            fetch(`${scriptURL}?action=save_test_history&phone=${phone}&name=${encodeURIComponent(currentCustomerName || 'Khách')}&gift=${encodeURIComponent(giftName)}`, { mode: 'no-cors' });
+
+            setTimeout(() => {
+                resDiv.innerHTML = `
+                    <div class="success-box" style="border: 2px dashed #795548; background: #efebe9;">
+                        <div style="color: #795548;">🧪 [PHẦN QUÀ CỦA BẠN LÀ:]</div>
+                        <div style="font-size: 18px; margin: 5px 0;">🎉 ${giftName.toUpperCase()}</div>
+                        <span class="time">Đây là lượt quay thử nghiệm của bạn!</span>
+                    </div>
+                `;
+                
+                if (!giftName.includes("Chúc") && !giftName.includes("-")) {
+                    if (typeof confetti === 'function') {
+                        confetti({ particleCount: 50, spread: 50, origin: { y: 0.6 } });
+                    }
+                }
+
+                isProcessing = false;
+                testBtn.disabled = false;
+                testBtn.innerText = "QUAY THỬ (KHÔNG TRỪ ĐIỂM)";
+                btn.disabled = currentClientPoints < spinPoints;
+            }, 4000);
+        }
+
+        // Đồng hồ đếm ngược tới ngày 27/11/2026
+        function startCountdown() {
+            const targetDate = new Date('2026-11-27T00:00:00').getTime();
+        
+            function updateTimer() {
+                const now = new Date().getTime();
+                const distance = targetDate - now;
+        
+                if (distance <= 0) {
+                    const timerElem = document.getElementById('countdown-timer');
+                    if (timerElem) {
+                        timerElem.innerHTML = "<span style='color: red; font-weight: bold;'>🎉 Vòng quay đã chính thức mở!</span>";
+                    }
+        
+                    const spinBtn = document.getElementById('spinBtn');
+                    const testBtn = document.getElementById('testBtn');
+        
+                    if (spinBtn) {
+                        spinBtn.removeAttribute('disabled');
+                        spinBtn.style.opacity = '1';         
+                        spinBtn.style.cursor = 'pointer';    
+                    }
+        
+                    if (testBtn) {
+                        testBtn.removeAttribute('disabled'); 
+                        testBtn.style.opacity = '1';         
+                        testBtn.style.cursor = 'pointer';    
+                    }
+        
+                    return; 
+                }
+        
+                const days = Math.floor(distance / (1000 * 60 * 60 * 24));
+                const hours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+                const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
+                const seconds = Math.floor((distance % (1000 * 60)) / 1000);
+        
+                const dElem = document.getElementById('days');
+                const hElem = document.getElementById('hours');
+                const mElem = document.getElementById('minutes');
+                const sElem = document.getElementById('seconds');
+        
+                if (dElem) dElem.innerText = String(days).padStart(2, '0');
+                if (hElem) hElem.innerText = String(hours).padStart(2, '0');
+                if (mElem) mElem.innerText = String(minutes).padStart(2, '0');
+                if (sElem) sElem.innerText = String(seconds).padStart(2, '0');
+            }
+        
+            updateTimer();
+            setInterval(updateTimer, 1000);
+        }
+        
+        window.addEventListener('DOMContentLoaded', startCountdown);
+    </script>
+</body>
+</html>
