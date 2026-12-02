@@ -47,54 +47,6 @@
             100% { box-shadow: 0 0 0 0 rgba(218, 37, 29, 0); }
         }
 
-        /* Khối thông báo tạm ngưng đổi trực tuyến */
-        .paused-notice-box {
-            margin: 16px 6px 20px;
-            padding: 20px 16px;
-            border-radius: 16px;
-            background: linear-gradient(145deg, #fffdf5 0%, #fff3cd 60%, #ffe8a3 100%);
-            border: 1.5px solid #f59e0b;
-            box-shadow: 0 8px 20px rgba(217, 119, 6, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.85);
-            text-align: center;
-        }
-
-        .paused-badge {
-            display: inline-block;
-            padding: 4px 12px;
-            border-radius: 999px;
-            background: #b91c1c;
-            color: #fff;
-            font-size: 11px;
-            font-weight: 700;
-            letter-spacing: 0.5px;
-            text-transform: uppercase;
-            margin-bottom: 10px;
-        }
-
-        .paused-icon {
-            font-size: 34px;
-            line-height: 1.1;
-            margin-bottom: 8px;
-        }
-
-        .paused-message {
-            font-size: 15px;
-            font-weight: 700;
-            line-height: 1.5;
-            color: #7c2d12;
-            margin: 0 0 12px;
-        }
-
-        .paused-sub {
-            font-size: 12.5px;
-            line-height: 1.45;
-            color: #92400e;
-            background: rgba(255, 255, 255, 0.72);
-            border: 1px dashed rgba(217, 119, 6, 0.45);
-            border-radius: 10px;
-            padding: 8px 10px;
-        }
-
         /* Phần bổ sung giao diện tra cứu & đổi quà */
         .redeem-section {
             margin: 12px 6px 18px;
@@ -171,9 +123,58 @@
 
 <script>
     const scriptURL = CONFIG.SCRIPT_URL;
-    const minPoints = CONFIG.REDEEM_POINTS;
+    const minPoints = Number(CONFIG.REDEEM_POINTS) || 15;
+    const vipDiscount = Number(CONFIG.VIP_DISCOUNT) || 0;
+    const ACTION_LOOKUP_KHACH = "xem_diem_qr";
+    const ACTION_DOI_DIEM_QR_MOI = "doi_diem_qr";
+
     let isProcessing = false;
-    let fromWeb = false; 
+    let fromWeb = false;
+    let currentKhach = null;
+
+    function callJsonp(params) {
+        return new Promise(function(resolve, reject) {
+            const cbName = "cb_" + Date.now() + "_" + Math.floor(Math.random() * 100000);
+            const script = document.createElement("script");
+            let done = false;
+
+            const timer = setTimeout(function() {
+                if (done) return;
+                done = true;
+                cleanup();
+                reject(new Error("Hết thời gian kết nối"));
+            }, 15000);
+
+            function cleanup() {
+                clearTimeout(timer);
+                try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+                if (script && script.parentNode) script.parentNode.removeChild(script);
+            }
+
+            window[cbName] = function(res) {
+                if (done) return;
+                done = true;
+                cleanup();
+                resolve(res);
+            };
+
+            script.onerror = function() {
+                if (done) return;
+                done = true;
+                cleanup();
+                reject(new Error("Lỗi kết nối khi đọc bảng KHACH"));
+            };
+
+            const query = new URLSearchParams(Object.assign({}, params, { callback: cbName }));
+            const sep = scriptURL.indexOf("?") === -1 ? "?" : "&";
+            script.src = scriptURL + sep + query.toString();
+            document.body.appendChild(script);
+        });
+    }
+
+    function getRequiredPoints(isVip) {
+        return isVip ? Math.max(1, minPoints - vipDiscount) : minPoints;
+    }
 
     window.onload = function() {
         const urlParams = new URLSearchParams(window.location.search);
@@ -194,7 +195,10 @@
         }
     };
 
-    async function autoProcess(phone) {
+    async function autoProcess(rawPhone) {
+        const phone = (rawPhone || "").replace(/[^0-9]/g, "");
+        if (!phone) return;
+
         isProcessing = true;
         const display = document.getElementById('pointDisplay');
         if (!display) {
@@ -203,16 +207,35 @@
         }
         display.innerHTML = "⏳ Đang kiểm tra điểm...</br></br>";
         try {
-            const res = await fetch(`${scriptURL}?action=get_points_new&phone=${phone}`);
-            const data = await res.json(); 
+            const data = await callJsonp({
+                action: ACTION_LOOKUP_KHACH,
+                code: phone,
+                ma_khach: phone,
+                phone: phone
+            });
+
+            if (!data || data.status !== "SUCCESS") {
+                throw new Error((data && data.message) || "Không tìm thấy thông tin");
+            }
             
             let currentPoints = parseFloat(data.points) || 0;
             let customerName = data.name || "Khách hàng";
+            let isVip = String(data.vip || "").toUpperCase() === "VIP";
+            let keyKhach = data.code || phone;
+            let needPoints = getRequiredPoints(isVip);
             let guUongCuaKhach = data.gu_uong || "1 LY MIỄN PHÍ"; 
-            
-            display.innerHTML = `<div style='text-align:center;'>Chào <b>${customerName}</b>! Bạn có: <b>${currentPoints}</b> điểm</div></br>`;
 
-            if (currentPoints >= minPoints) {
+            currentKhach = {
+                code: keyKhach,
+                name: customerName,
+                phone: phone,
+                points: currentPoints,
+                isVip: isVip
+            };
+            
+            display.innerHTML = `<div style='text-align:center;'>Chào <b>${customerName}</b>${isVip ? " ⭐VIP" : ""}! Bạn có: <b>${currentPoints}</b> điểm</div></br>`;
+
+            if (currentPoints >= needPoints) {
                 if (fromWeb) {
                     document.getElementById('status').innerHTML = `
                         <div class="success-box" style="border: 1px solid #2e7d32; background-color: #e8f5e9; padding: 15px; border-radius: 8px; text-align: center;">
@@ -233,13 +256,16 @@
                 isProcessing = false;
                 if (!fromWeb) {
                     const btnEl = document.getElementById('btnRedeem');
-                    if (btnEl) btnEl.innerText = "CHƯA ĐỦ ĐIỂM";
+                    if (btnEl) {
+                        btnEl.disabled = true;
+                        btnEl.innerText = "CHƯA ĐỦ ĐIỂM";
+                    }
                 } else {
                     document.getElementById('status').innerHTML = `
                         <div class="success-box" style="border: 1px solid #757575; background-color: #f5f5f5; padding: 15px; border-radius: 8px; text-align: center;">
                             <div style="color: #616161; font-weight: bold;">CHƯA ĐỦ ĐIỂM ĐỔI QUÀ</div>
                             <div style="margin: 15px 0;">
-                                <strong style="font-size: 16px; color: #757575;">BẠN THIẾU ${(minPoints - currentPoints)} ĐIỂM</strong>
+                                <strong style="font-size: 16px; color: #757575;">BẠN THIẾU ${Math.round((needPoints - currentPoints) * 100) / 100} ĐIỂM</strong>
                             </div>
                             <span class="time" style="color: #757575; font-size: 13px;">Tích cực uống để đổi đúng món gu ${guUongCuaKhach.toLowerCase()} thương hiệu của bạn nhé!</span>
                         </div>
@@ -248,6 +274,7 @@
             }
         } catch (e) { 
             console.error(e);
+            currentKhach = null;
             display.innerHTML = "❌ Không tìm thấy thông tin";
             isProcessing = false; 
         }
@@ -259,22 +286,44 @@
         const btn = document.getElementById('btnRedeem');
         const display = document.getElementById('pointDisplay');
         if (!phoneInput || !btn || !display) return;
-        const phone = phoneInput.value.trim();
+        const phone = phoneInput.value.replace(/[^0-9]/g, "").trim();
 
         if (phone.length >= 10) {
-            fetch(`${scriptURL}?action=get_points_new&phone=${phone}`)
-                .then(res => res.json())
-                .then(data => {
-                    let cp = parseFloat(data.points) || 0;
-                    let name = data.name || "Khách hàng";
-                    display.innerHTML = `<div style='text-align:center;'>Chào <b>${name}</b>! Bạn có: <b>${cp}</b> điểm</div>`;
-                    
-                    btn.disabled = cp < minPoints;
-                    btn.innerText = cp < minPoints ? "CHƯA ĐỦ ĐIỂM" : "XÁC NHẬN ĐỔI QUÀ";
-                })
-                .catch(err => {
-                    display.innerHTML = "SĐT chưa có điểm tích lũy";
-                });
+            callJsonp({
+                action: ACTION_LOOKUP_KHACH,
+                code: phone,
+                ma_khach: phone,
+                phone: phone
+            })
+            .then(data => {
+                if (!data || data.status !== "SUCCESS") {
+                    throw new Error("Không tìm thấy");
+                }
+                let cp = parseFloat(data.points) || 0;
+                let name = data.name || "Khách hàng";
+                let isVip = String(data.vip || "").toUpperCase() === "VIP";
+                let keyKhach = data.code || phone;
+                let needPoints = getRequiredPoints(isVip);
+
+                currentKhach = {
+                    code: keyKhach,
+                    name: name,
+                    phone: phone,
+                    points: cp,
+                    isVip: isVip
+                };
+
+                display.innerHTML = `<div style='text-align:center;'>Chào <b>${name}</b>${isVip ? " ⭐VIP" : ""}! Bạn có: <b>${cp}</b> điểm</div>`;
+                
+                btn.disabled = cp < needPoints;
+                btn.innerText = cp < needPoints ? "CHƯA ĐỦ ĐIỂM" : "XÁC NHẬN ĐỔI QUÀ";
+            })
+            .catch(err => {
+                currentKhach = null;
+                btn.disabled = true;
+                btn.innerText = "CHƯA ĐỦ ĐIỂM";
+                display.innerHTML = "SĐT chưa có điểm tích lũy";
+            });
         }
     }
 
@@ -283,24 +332,36 @@
         const statusDiv = document.getElementById('status');
         const btn = document.getElementById('btnRedeem');
         if (!phoneInput || !statusDiv || !btn) return;
-        const phone = phoneInput.value.trim();
+        const phone = phoneInput.value.replace(/[^0-9]/g, "").trim();
+        const keyKhach = (currentKhach && currentKhach.code) ? currentKhach.code : phone;
+        const tenKhach = (currentKhach && currentKhach.name) ? currentKhach.name : "";
         
         isProcessing = true;
         btn.disabled = true;
         btn.innerText = "⏳ ĐANG XỬ LÝ...";
 
-        fetch(`${scriptURL}?action=doi_thuong&phone=${phone}&points=${minPoints}`)
-        .then(res => res.json())
+        callJsonp({
+            action: ACTION_DOI_DIEM_QR_MOI,
+            code: keyKhach,
+            ma_khach: keyKhach,
+            phone: phone,
+            name: tenKhach,
+            so_ly: 1,
+            points: minPoints,
+            vip_discount: (currentKhach && currentKhach.isVip) ? vipDiscount : 0
+        })
         .then(result => {
-            if (result.status === "SUCCESS") {
+            if (result && result.status === "SUCCESS") {
                 const now = new Date();
+                const giftLabel = (result.gift_name || "1 LY MIỄN PHÍ").toUpperCase();
                 
                 statusDiv.innerHTML = `
                     <div class="success-box">
                         <div>✅ ĐỔI THÀNH CÔNG!</div>
                         <div style="margin: 15px 0;">
-                            <strong style="font-size: 18px; color: #da251d;">${result.gift_name.toUpperCase()}</strong>
+                            <strong style="font-size: 18px; color: #da251d;">${giftLabel}</strong>
                         </div>
+                        <div style="font-size: 13px; margin-bottom: 6px;">Đã trừ: <b>${result.deducted}</b> điểm • Còn lại: <b>${result.points}</b> điểm</div>
                         <span class="time">Thời gian: ${now.toLocaleString('vi-VN')}</span>
                         <button class="btn-confirm" onclick="window.location.href='doi-qua.html'">TIẾP TỤC ĐỔI</button>
                     </div>
@@ -308,11 +369,17 @@
                 document.getElementById('form-input').style.display = "none";
                 document.getElementById('pointDisplay').style.display = "none";
             } else {
-                alert("Lỗi: " + result.status);
+                alert("Lỗi: " + ((result && result.message) || (result && result.status) || "Không đổi được quà"));
                 isProcessing = false;
                 btn.disabled = false;
                 btn.innerText = "XÁC NHẬN ĐỔI QUÀ";
             }
+        })
+        .catch(err => {
+            alert("Lỗi kết nối khi đổi quà!");
+            isProcessing = false;
+            btn.disabled = false;
+            btn.innerText = "XÁC NHẬN ĐỔI QUÀ";
         });
     }
 </script>
