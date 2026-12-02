@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Di Di Coffee - Đổi Thưởng</title>
     <link rel="stylesheet" href="style.css">
-    <script src="config.js"></script> 
+    <script src="config.js"></script>
     <style>
         /* PHẦN CẬP NHẬT GIAO DIỆN: THÊM NGÔI SAO LẤP LÁNH */
 
@@ -19,15 +19,15 @@
             height: 100%;
             pointer-events: none;
             z-index: -1;
-            
-            background-image: 
+
+            background-image:
                 radial-gradient(1px 1px at 25px 35px, white, rgba(255, 255, 255, 0)),
                 radial-gradient(1.5px 1.5px at 60px 80px, white, rgba(255, 255, 255, 0)),
                 radial-gradient(1px 1px at 125px 20px, white, rgba(255, 255, 255, 0)),
                 radial-gradient(1px 1px at 150px 150px, yellow, rgba(255, 255, 0, 0)),
                 radial-gradient(1.5px 1.5px at 190px 70px, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0));
             background-size: 200px 200px;
-            
+
             animation: twinkling 4s infinite alternate ease-in-out;
         }
 
@@ -94,10 +94,90 @@
             border-radius: 10px;
             padding: 8px 10px;
         }
+
+        /* Khu vực đổi quà theo SĐT -> đọc KHACH -> gọi doiDiemQR_Moi theo key */
+        .redeem-box {
+            margin: 14px 6px 18px;
+        }
+
+        .redeem-input {
+            width: 100%;
+            box-sizing: border-box;
+            padding: 12px 14px;
+            border-radius: 10px;
+            border: 1px solid #d1d5db;
+            font-size: 15px;
+            margin-bottom: 10px;
+        }
+
+        .redeem-btn-group {
+            display: flex;
+            gap: 8px;
+        }
+
+        .btn-lookup {
+            flex: 1;
+            padding: 12px;
+            border-radius: 10px;
+            border: 1px solid #d97706;
+            background: #fffbeb;
+            color: #92400e;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .btn-redeem-new {
+            flex: 1.4;
+            padding: 12px;
+            border-radius: 10px;
+            border: none;
+            background: #da251d;
+            color: #fff;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .btn-lookup:disabled,
+        .btn-redeem-new:disabled {
+            background: #9ca3af;
+            border-color: #9ca3af;
+            color: #fff;
+            cursor: not-allowed;
+        }
+
+        .customer-info-box {
+            margin: 10px 0 12px;
+            font-size: 14px;
+            line-height: 1.5;
+            text-align: center;
+        }
+
+        .result-box {
+            margin-top: 12px;
+            padding: 14px;
+            border-radius: 12px;
+            text-align: center;
+            font-size: 14px;
+            line-height: 1.5;
+        }
+
+        .result-success {
+            background: #ecfdf5;
+            border: 1px solid #10b981;
+            color: #065f46;
+        }
+
+        .result-error {
+            background: #fef2f2;
+            border: 1px solid #ef4444;
+            color: #991b1b;
+        }
     </style>
 </head>
 <body>
-    <div class="card"> 
+    <div class="card">
         <h2 id="shopTitle">☕ DI DI COFFEE</h2>
 
         <div class="paused-notice-box">
@@ -107,6 +187,28 @@
             <div class="paused-sub">Cảm ơn bạn đã đồng hành cùng Di Di Coffee!</div>
         </div>
 
+        <div class="redeem-box">
+            <div id="redeemForm">
+                <input
+                    type="tel"
+                    id="phoneInput"
+                    class="redeem-input"
+                    placeholder="Nhập số điện thoại khách hàng..."
+                    maxlength="15"
+                >
+                <div id="customerInfo" class="customer-info-box"></div>
+                <div class="redeem-btn-group">
+                    <button type="button" id="btnLookup" class="btn-lookup" onclick="traCuuKhachTheoSDT()">
+                        TRA CỨU KHÁCH
+                    </button>
+                    <button type="button" id="btnRedeemNew" class="btn-redeem-new" onclick="doiQuaTheoKeyTuSDT()">
+                        ĐỔI QUÀ THEO KEY
+                    </button>
+                </div>
+            </div>
+            <div id="resultBox"></div>
+        </div>
+
         <div class="nav-menu">
             <a href="index.html" class="nav-item"><i>⭐</i> Tích điểm</a>
             <a href="danhsach.html" class="nav-item"><i>📜</i> Danh sách</a>
@@ -114,152 +216,212 @@
         </div>
     </div>
 
-<script>
-    const scriptURL = CONFIG.SCRIPT_URL;
-    const minPoints = CONFIG.REDEEM_POINTS;
-    let isProcessing = false;
-    let fromWeb = false; 
+    <script>
+        const SCRIPT_URL = CONFIG.SCRIPT_URL;
+        const REDEEM_POINTS = CONFIG.REDEEM_POINTS || 15;
 
-    window.onload = function() {
-        const urlParams = new URLSearchParams(window.location.search);
-        fromWeb = urlParams.get('from') === 'webs';
-        const phoneFromUrl = urlParams.get('phone');
-        const savedPhone = localStorage.getItem('didi_customer_phone') || localStorage.getItem('userPhone');
-        
-        if (fromWeb) {
-            const formEl = document.getElementById('form-input');
-            if (formEl) formEl.style.display = "none";
+        // Action mới để script đọc bảng KHACH theo SĐT và gọi doiDiemQR_Moi theo key
+        const ACTION_LOOKUP_KHACH = "xem_diem_qr";
+        const ACTION_DOI_DIEM_QR_MOI = "doi_diem_qr_moi";
+
+        let busy = false;
+        let currentKhach = null;
+
+        function chuanHoaSDT(raw) {
+            return String(raw || "").replace(/[^0-9]/g, "").trim();
         }
 
-        const finalPhone = phoneFromUrl || savedPhone;
-        if (finalPhone) {
-            const phoneEl = document.getElementById('phone');
-            if (phoneEl) phoneEl.value = finalPhone;
-            autoProcess(finalPhone); 
+        function laySDTHienTai() {
+            const params = new URLSearchParams(window.location.search);
+            const fromQuery = params.get("phone") || params.get("sdt") || "";
+            const inputEl = document.getElementById("phoneInput");
+            const fromInput = inputEl ? inputEl.value : "";
+            const fromStorage = localStorage.getItem("didi_customer_phone") || localStorage.getItem("userPhone") || "";
+            return chuanHoaSDT(fromInput || fromQuery || fromStorage);
         }
-    };
 
-    async function autoProcess(phone) {
-        isProcessing = true;
-        const display = document.getElementById('pointDisplay');
-        if (!display) {
-            isProcessing = false;
-            return;
-        }
-        display.innerHTML = "⏳ Đang kiểm tra điểm...</br></br>";
-        try {
-            const res = await fetch(`${scriptURL}?action=get_points_new&phone=${phone}`);
-            const data = await res.json(); 
-            
-            let currentPoints = parseFloat(data.points) || 0;
-            let customerName = data.name || "Khách hàng";
-            let guUongCuaKhach = data.gu_uong || "1 LY MIỄN PHÍ"; 
-            
-            display.innerHTML = `<div style='text-align:center;'>Chào <b>${customerName}</b>! Bạn có: <b>${currentPoints}</b> điểm</div></br>`;
-
-            if (currentPoints >= minPoints) {
-                if (fromWeb) {
-                    document.getElementById('status').innerHTML = `
-                        <div class="success-box" style="border: 1px solid #2e7d32; background-color: #e8f5e9; padding: 15px; border-radius: 8px; text-align: center;">
-                            <div style="color: #2e7d32; font-weight: bold; font-size: 16px; margin-bottom: 10px;">🎉 QUÀ HIỆN TẠI CỦA BẠN LÀ: 🎉</div>
-                            <div style="margin: 15px 0;">
-                                <strong style="font-size: 20px; color: #da251d; text-transform: uppercase;">${guUongCuaKhach}</strong>
-                            </div>
-                            <div style="font-size: 13px; color: #37474f; text-align: left; line-height: 1.5; margin-top: 10px;">
-                                ⚠️ Vui lòng đến trực tiếp quầy Di Di Coffee và quét mã QR chính thức để kích hoạt đổi quà thực tế.
-                            </div>
-                        </div>
-                    `;
-                    isProcessing = false;
-                } else {
-                    handleRedeem();
+        function taoUrlScript(params) {
+            const qs = new URLSearchParams();
+            Object.keys(params).forEach((key) => {
+                const val = params[key];
+                if (val !== undefined && val !== null && String(val).trim() !== "") {
+                    qs.set(key, String(val).trim());
                 }
-            } else {
-                isProcessing = false;
-                if (!fromWeb) {
-                    const btnEl = document.getElementById('btnRedeem');
-                    if (btnEl) btnEl.innerText = "CHƯA ĐỦ ĐIỂM";
-                } else {
-                    document.getElementById('status').innerHTML = `
-                        <div class="success-box" style="border: 1px solid #757575; background-color: #f5f5f5; padding: 15px; border-radius: 8px; text-align: center;">
-                            <div style="color: #616161; font-weight: bold;">CHƯA ĐỦ ĐIỂM ĐỔI QUÀ</div>
-                            <div style="margin: 15px 0;">
-                                <strong style="font-size: 16px; color: #757575;">BẠN THIẾU ${(minPoints - currentPoints)} ĐIỂM</strong>
-                            </div>
-                            <span class="time" style="color: #757575; font-size: 13px;">Tích cực uống để đổi đúng món gu ${guUongCuaKhach.toLowerCase()} thương hiệu của bạn nhé!</span>
-                        </div>
-                    `;
-                }
+            });
+            return `${SCRIPT_URL}?${qs.toString()}`;
+        }
+
+        // Bước 1: Gửi SĐT lên script để truy xuất thông tin khách từ bảng KHACH
+        async function truyXuatKhachBangSDT(phone) {
+            const url = taoUrlScript({
+                action: ACTION_LOOKUP_KHACH,
+                phone: phone,
+                code: phone,
+                ma_khach: phone
+            });
+            const res = await fetch(url);
+            return await res.json();
+        }
+
+        async function traCuuKhachTheoSDT() {
+            if (busy) return;
+            const phone = laySDTHienTai();
+            const inputEl = document.getElementById("phoneInput");
+            const infoEl = document.getElementById("customerInfo");
+            const btnLookup = document.getElementById("btnLookup");
+
+            if (inputEl && phone) inputEl.value = phone;
+
+            if (!phone || phone.length < 9) {
+                infoEl.innerHTML = `<span style="color:#b91c1c;">⚠️ Vui lòng nhập số điện thoại hợp lệ.</span>`;
+                return;
             }
-        } catch (e) { 
-            console.error(e);
-            display.innerHTML = "❌ Không tìm thấy thông tin";
-            isProcessing = false; 
+
+            busy = true;
+            btnLookup.disabled = true;
+            btnLookup.innerText = "⏳ Đang dò KHACH...";
+            infoEl.innerHTML = `⏳ Đang truy xuất khách hàng theo SĐT <b>${phone}</b>...`;
+
+            try {
+                const data = await truyXuatKhachBangSDT(phone);
+                if (data && data.status === "SUCCESS") {
+                    currentKhach = data;
+                    const keyKhach = data.code || phone;
+                    const tenKhach = data.name || ("Khách " + keyKhach);
+                    const diemKhach = Number(data.points) || 0;
+                    const vipTag = data.vip === "VIP" ? ` <strong style="color:#b91c1c;">[VIP ⭐]</strong>` : "";
+
+                    infoEl.innerHTML = `
+                        <div>Khách: <b>${tenKhach}</b>${vipTag}</div>
+                        <div>Key: <b>${keyKhach}</b> • Điểm còn lại: <b>${diemKhach}</b></div>
+                    `;
+                } else {
+                    currentKhach = null;
+                    infoEl.innerHTML = `<span style="color:#b91c1c;">❌ ${(data && data.message) || "Không tìm thấy khách trong bảng KHACH."}</span>`;
+                }
+            } catch (err) {
+                console.error(err);
+                currentKhach = null;
+                infoEl.innerHTML = `<span style="color:#b91c1c;">❌ Lỗi kết nối khi đọc bảng KHACH.</span>`;
+            } finally {
+                busy = false;
+                btnLookup.disabled = false;
+                btnLookup.innerText = "TRA CỨU KHÁCH";
+            }
         }
-    }
 
-    function checkPointRealtime() {
-        if (isProcessing) return;
-        const phoneInput = document.getElementById('phone');
-        const btn = document.getElementById('btnRedeem');
-        const display = document.getElementById('pointDisplay');
-        if (!phoneInput || !btn || !display) return;
-        const phone = phoneInput.value.trim();
+        // Bước 2: Lấy key khách hàng sau khi truy xuất bảng KHACH rồi gọi hàm đổi mới doiDiemQR_Moi
+        async function doiQuaTheoKeyTuSDT() {
+            if (busy) return;
+            const phone = laySDTHienTai();
+            const inputEl = document.getElementById("phoneInput");
+            const infoEl = document.getElementById("customerInfo");
+            const resultEl = document.getElementById("resultBox");
+            const btnRedeem = document.getElementById("btnRedeemNew");
 
-        if (phone.length >= 10) {
-            fetch(`${scriptURL}?action=get_points_new&phone=${phone}`)
-                .then(res => res.json())
-                .then(data => {
-                    let cp = parseFloat(data.points) || 0;
-                    let name = data.name || "Khách hàng";
-                    display.innerHTML = `<div style='text-align:center;'>Chào <b>${name}</b>! Bạn có: <b>${cp}</b> điểm</div>`;
-                    
-                    btn.disabled = cp < minPoints;
-                    btn.innerText = cp < minPoints ? "CHƯA ĐỦ ĐIỂM" : "XÁC NHẬN ĐỔI QUÀ";
-                })
-                .catch(err => {
-                    display.innerHTML = "SĐT chưa có điểm tích lũy";
-                });
-        }
-    }
+            if (inputEl && phone) inputEl.value = phone;
 
-    function handleRedeem() {
-        const phoneInput = document.getElementById('phone');
-        const statusDiv = document.getElementById('status');
-        const btn = document.getElementById('btnRedeem');
-        if (!phoneInput || !statusDiv || !btn) return;
-        const phone = phoneInput.value.trim();
-        
-        isProcessing = true;
-        btn.disabled = true;
-        btn.innerText = "⏳ ĐANG XỬ LÝ...";
+            if (!phone || phone.length < 9) {
+                infoEl.innerHTML = `<span style="color:#b91c1c;">⚠️ Vui lòng nhập số điện thoại trước khi đổi quà.</span>`;
+                return;
+            }
 
-        fetch(`${scriptURL}?action=doi_thuong&phone=${phone}&points=${minPoints}`)
-        .then(res => res.json())
-        .then(result => {
-            if (result.status === "SUCCESS") {
-                const now = new Date();
-                
-                statusDiv.innerHTML = `
-                    <div class="success-box">
-                        <div>✅ ĐỔI THÀNH CÔNG!</div>
-                        <div style="margin: 15px 0;">
-                            <strong style="font-size: 18px; color: #da251d;">${result.gift_name.toUpperCase()}</strong>
+            busy = true;
+            btnRedeem.disabled = true;
+            btnRedeem.innerText = "⏳ ĐANG XỬ LÝ...";
+            resultEl.innerHTML = "";
+            infoEl.innerHTML = `⏳ Đang đọc bảng KHACH theo SĐT <b>${phone}</b>...`;
+
+            try {
+                const khachData = await truyXuatKhachBangSDT(phone);
+                if (!khachData || khachData.status !== "SUCCESS") {
+                    currentKhach = null;
+                    resultEl.innerHTML = `
+                        <div class="result-box result-error">
+                            ❌ ${(khachData && khachData.message) || "Không tìm thấy thông tin khách hàng theo SĐT."}
                         </div>
-                        <span class="time">Thời gian: ${now.toLocaleString('vi-VN')}</span>
-                        <button class="btn-confirm" onclick="window.location.href='doi-qua.html'">TIẾP TỤC ĐỔI</button>
+                    `;
+                    return;
+                }
+
+                currentKhach = khachData;
+                const keyKhach = String(khachData.code || "").toUpperCase().trim() || phone;
+                const tenKhach = khachData.name || ("Khách " + keyKhach);
+
+                infoEl.innerHTML = `
+                    <div>Đã tìm thấy Key: <b>${keyKhach}</b> (${tenKhach})</div>
+                    <div>⏳ Đang gọi hàm đổi mới theo Key...</div>
+                `;
+
+                const redeemUrl = taoUrlScript({
+                    action: ACTION_DOI_DIEM_QR_MOI,
+                    code: keyKhach,
+                    ma_khach: keyKhach,
+                    phone: phone,
+                    name: tenKhach,
+                    points: REDEEM_POINTS
+                });
+
+                const redeemRes = await fetch(redeemUrl);
+                const redeemResult = await redeemRes.json();
+
+                if (redeemResult && redeemResult.status === "SUCCESS") {
+                    const now = new Date();
+                    const vipLabel = redeemResult.vip === "VIP" ? " [VIP ⭐]" : "";
+                    const diemConLai = redeemResult.points !== undefined ? redeemResult.points : "";
+                    const diemTru = redeemResult.deducted !== undefined ? redeemResult.deducted : REDEEM_POINTS;
+
+                    infoEl.innerHTML = `
+                        <div>Khách: <b>${redeemResult.name || tenKhach}</b>${vipLabel} • Key: <b>${redeemResult.code || keyKhach}</b></div>
+                    `;
+                    resultEl.innerHTML = `
+                        <div class="result-box result-success">
+                            <div style="font-weight:700;font-size:16px;margin-bottom:6px;">✅ ĐỔI QUÀ THÀNH CÔNG!</div>
+                            <div>Đã trừ <b>${diemTru}</b> điểm • Còn lại: <b>${diemConLai}</b> điểm</div>
+                            <div style="font-size:12px;margin-top:6px;opacity:0.85;">Thời gian: ${now.toLocaleString("vi-VN")}</div>
+                        </div>
+                    `;
+                } else {
+                    resultEl.innerHTML = `
+                        <div class="result-box result-error">
+                            ❌ ${(redeemResult && redeemResult.message) || (redeemResult && redeemResult.status) || "Đổi quà không thành công."}
+                        </div>
+                    `;
+                }
+            } catch (err) {
+                console.error(err);
+                resultEl.innerHTML = `
+                    <div class="result-box result-error">
+                        ❌ Lỗi kết nối khi gọi hàm đổi quà mới.
                     </div>
                 `;
-                document.getElementById('form-input').style.display = "none";
-                document.getElementById('pointDisplay').style.display = "none";
-            } else {
-                alert("Lỗi: " + result.status);
-                isProcessing = false;
-                btn.disabled = false;
-                btn.innerText = "XÁC NHẬN ĐỔI QUÀ";
+            } finally {
+                busy = false;
+                btnRedeem.disabled = false;
+                btnRedeem.innerText = "ĐỔI QUÀ THEO KEY";
+            }
+        }
+
+        window.addEventListener("DOMContentLoaded", () => {
+            const params = new URLSearchParams(window.location.search);
+            const fromWeb = params.get("from") === "webs";
+            const phone = laySDTHienTai();
+            const inputEl = document.getElementById("phoneInput");
+            const formEl = document.getElementById("redeemForm");
+
+            if (inputEl && phone) {
+                inputEl.value = phone;
+            }
+
+            if (fromWeb) {
+                if (formEl) formEl.style.display = "none";
+                if (phone) {
+                    traCuuKhachTheoSDT();
+                }
+            } else if (phone) {
+                traCuuKhachTheoSDT();
             }
         });
-    }
-</script>
+    </script>
 </body>
 </html>
