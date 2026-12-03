@@ -184,7 +184,7 @@
         <p style="font-size: 0.7em; color: #888; font-style: italic;">* Vuốt lên/xuống để xem toàn bộ danh sách</p>
 
         <div class="nav-menu">
-            <a href="index.html" class="nav-item" id="btnTichDiem"><i>⭐</i> Tích điểm</a>
+            <a href="index.html" class="nav-item"><i>⭐</i> Tích điểm</a>
             <a href="danhsach.html" class="nav-item active" id="btnDanhSach"><i>📜</i> Danh sách</a>
              <a href="vong-quay.html" class="nav-item"><i>🎡</i> Quay thưởng</a>
             <!-- <a href="doi-qua.html?from=webs" class="nav-item"><i>🎁</i> Xem quà</a>-->
@@ -193,22 +193,6 @@
 
     <script src="config.js"></script>
     <script>
-        // --- BỔ SUNG: LẤY KEY TỪ LINK URL HOẶC SESSIONSTORAGE ---
-        function getViewerKey() {
-            const urlParams = new URLSearchParams(window.location.search);
-            const keyFromUrl = (urlParams.get('key') || urlParams.get('secret_key') || urlParams.get('secret') || "").trim();
-            if (keyFromUrl) {
-                if (typeof sessionStorage !== "undefined") {
-                    sessionStorage.setItem('didi_active_view_key', keyFromUrl);
-                }
-                return keyFromUrl;
-            }
-            if (typeof sessionStorage !== "undefined") {
-                return (sessionStorage.getItem('didi_active_view_key') || "").trim();
-            }
-            return "";
-        }
-
         window.leaderboardCB = function(res) {
             if (res.status === "SUCCESS") {
                 let html = "";
@@ -238,48 +222,26 @@
         };
 
         function loadData() {
-            // 1. Kiểm tra xem trên Link URL có truyền số điện thoại hoặc key không trước
+            // 1. Kiểm tra xem trên Link URL có truyền số điện thoại không trước
             const urlParams = new URLSearchParams(window.location.search);
             let viewerPhone = urlParams.get('phone') || "";
-            const viewerKey = getViewerKey();
             
             // 2. Nếu trên link không có, lấy chính xác từ khóa 'didi_customer_phone' trong máy khách ra
             if (!viewerPhone) {
                 viewerPhone = localStorage.getItem('didi_customer_phone') || "";
             }
 
-            const params = new URLSearchParams({
-                action: "get_leaderboard",
-                callback: "leaderboardCB",
-                viewer: viewerPhone,
-                t: String(new Date().getTime())
-            });
-            if (viewerKey) {
-                params.set("key", viewerKey);
-                params.set("secret_key", viewerKey);
-            }
-
             const scriptTag = document.createElement("script");
             scriptTag.id = "api-list";
-            scriptTag.src = `${CONFIG.SCRIPT_URL}?${params.toString()}`;
+            scriptTag.src = `${CONFIG.SCRIPT_URL}?action=get_leaderboard&callback=leaderboardCB&viewer=${encodeURIComponent(viewerPhone)}&t=${new Date().getTime()}`;
             document.body.appendChild(scriptTag);
         }
 
-        // TỰ ĐỘNG CHÈN ĐUÔI SĐT HOẶC KEY VÀO NÚT MENU DANH SÁCH ĐỂ TẠO LINK CHUẨN KHÔNG BỊ ẨN DANH
+        // TỰ ĐỘNG CHÈN ĐUÔI SĐT VÀO NÚT MENU DANH SÁCH ĐỂ TẠO LINK CHUẨN KHÔNG BỊ ẨN DANH
         function updateMenuLink() {
-            const viewerKey = getViewerKey();
             let sdtLuuTrongMay = localStorage.getItem('didi_customer_phone') || "";
-            const btnDanhSach = document.getElementById('btnDanhSach');
-            const btnTichDiem = document.getElementById('btnTichDiem');
-
-            if (viewerKey) {
-                if (btnDanhSach) {
-                    btnDanhSach.href = `danhsach.html?key=${encodeURIComponent(viewerKey)}`;
-                }
-                if (btnTichDiem) {
-                    btnTichDiem.href = `index.html?key=${encodeURIComponent(viewerKey)}`;
-                }
-            } else if (sdtLuuTrongMay) {
+            if (sdtLuuTrongMay) {
+                const btnDanhSach = document.getElementById('btnDanhSach');
                 if (btnDanhSach) {
                     btnDanhSach.href = `danhsach.html?phone=${encodeURIComponent(sdtLuuTrongMay)}`;
                 }
