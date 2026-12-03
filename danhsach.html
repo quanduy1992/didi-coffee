@@ -184,7 +184,7 @@
         <p style="font-size: 0.7em; color: #888; font-style: italic;">* Vuốt lên/xuống để xem toàn bộ danh sách</p>
 
        <div class="nav-menu">
-            <a href="index.html" class="nav-item"><i>⭐</i> Tích điểm</a>
+            <a href="index.html" class="nav-item" id="btnTroLai"><i>↩️</i> Trở lại</a>
             <!--<a href="danhsach.html" class="nav-item active" id="btnDanhSach"><i>📜</i> Danh sách</a>
                <a href="vong-quay.html" class="nav-item"><i>🎡</i> Quay thưởng</a>
             <a href="doi-qua.html?from=webs" class="nav-item"><i>🎁</i> Xem quà</a>-->
@@ -241,7 +241,21 @@
 
         // TỰ ĐỘNG CHÈN ĐUÔI SĐT VÀO NÚT MENU DANH SÁCH ĐỂ TẠO LINK CHUẨN KHÔNG BỊ ẨN DANH
         function updateMenuLink() {
-            let sdtLuuTrongMay = localStorage.getItem('didi_customer_phone') || "";
+            const urlParams = new URLSearchParams(window.location.search);
+            const viewerKey = (urlParams.get('key') || urlParams.get('secret_key') || urlParams.get('secret') || "").trim();
+            let sdtLuuTrongMay = urlParams.get('phone') || localStorage.getItem('didi_customer_phone') || "";
+
+            const btnTroLai = document.getElementById('btnTroLai');
+            if (btnTroLai) {
+                if (viewerKey) {
+                    btnTroLai.href = `index.html?key=${encodeURIComponent(viewerKey)}`;
+                } else if (sdtLuuTrongMay) {
+                    btnTroLai.href = `index.html?phone=${encodeURIComponent(sdtLuuTrongMay)}`;
+                } else if (document.referrer && document.referrer.includes(window.location.hostname)) {
+                    btnTroLai.href = "javascript:history.back()";
+                }
+            }
+
             if (sdtLuuTrongMay) {
                 const btnDanhSach = document.getElementById('btnDanhSach');
                 if (btnDanhSach) {
