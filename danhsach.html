@@ -222,18 +222,20 @@
         };
 
         function loadData() {
-            // 1. Kiểm tra xem trên Link URL có truyền số điện thoại không trước
+            // 1. Kiểm tra xem trên Link URL có truyền số điện thoại hoặc key không trước
             const urlParams = new URLSearchParams(window.location.search);
             let viewerPhone = urlParams.get('phone') || "";
+            let viewerKey = (urlParams.get('key') || urlParams.get('secret_key') || urlParams.get('secret') || "").trim();
             
-            // 2. Nếu trên link không có, lấy chính xác từ khóa 'didi_customer_phone' trong máy khách ra
+            // 2. Nếu trên link không có SĐT, lấy chính xác từ khóa 'didi_customer_phone' trong máy khách ra
             if (!viewerPhone) {
                 viewerPhone = localStorage.getItem('didi_customer_phone') || "";
             }
 
+            const keyParam = viewerKey ? `&key=${encodeURIComponent(viewerKey)}` : "";
             const scriptTag = document.createElement("script");
             scriptTag.id = "api-list";
-            scriptTag.src = `${CONFIG.SCRIPT_URL}?action=get_leaderboard&callback=leaderboardCB&viewer=${encodeURIComponent(viewerPhone)}&t=${new Date().getTime()}`;
+            scriptTag.src = `${CONFIG.SCRIPT_URL}?action=get_leaderboard&callback=leaderboardCB&viewer=${encodeURIComponent(viewerPhone)}${keyParam}&t=${new Date().getTime()}`;
             document.body.appendChild(scriptTag);
         }
 
