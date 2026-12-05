@@ -239,6 +239,9 @@
         .view-redeem-cf::before {
             content: "☕ ";
         }
+        #viewDanhSachBtn.view-redeem-cf::before {
+            content: "📜 ";
+        }
         .view-card-btn {
             cursor: pointer;
             width: 100%;
@@ -414,6 +417,7 @@
                     <div class="view-tet-gift-note" style="font-size: 13px; color: #0802ff; margin-top: 4px; text-align: center; font-style: italic;">* Quà cập nhật theo điểm tích lũy.</div>
                 </div>
                 <a id="viewRedeemCfBtn" class="view-redeem-cf" href="">Đổi Cà Phê</a>
+                <a id="viewDanhSachBtn" class="view-redeem-cf" href="danhsach.html">Danh Sách</a>
                 <div id="viewRedeemPanel" class="view-redeem-panel">
                     <div id="viewCupPickerWrap">
                         <div class="view-redeem-title">Bạn muốn đổi mấy ly?</div>
@@ -514,6 +518,40 @@
             }
         }
 
+        // --- BỔ SUNG: GẮN KEY (MÃ KHÁCH) VÀO LINK DANHSACH.HTML KHI VIEW THẺ TRẢ VỀ ---
+        function updateViewDanhSachLink(resData, fallbackCode) {
+            const dsBtn = document.getElementById('viewDanhSachBtn');
+            if (!dsBtn) return;
+
+            const baseHref = dsBtn.dataset.baseHref || dsBtn.getAttribute('href') || 'danhsach.html';
+            dsBtn.dataset.baseHref = baseHref;
+
+            const urlParams = new URLSearchParams(window.location.search);
+            const keyFromUrl = (urlParams.get('key') || urlParams.get('secret_key') || urlParams.get('secret') || "").trim();
+            const keyFromRes = (resData && (resData.key || resData.secret_key || resData.ma_khach || resData.maKhach || resData.code))
+                ? String(resData.key || resData.secret_key || resData.ma_khach || resData.maKhach || resData.code).trim()
+                : "";
+            const keyFromSession = (typeof sessionStorage !== "undefined")
+                ? (sessionStorage.getItem('didi_active_view_key') || "").trim()
+                : "";
+
+            const activeKey = keyFromRes || keyFromUrl || keyFromSession || (fallbackCode ? String(fallbackCode).trim() : "");
+
+            if (!activeKey) {
+                dsBtn.setAttribute('href', baseHref);
+                return;
+            }
+
+            try {
+                const urlObj = new URL(baseHref, window.location.href);
+                urlObj.searchParams.set('key', activeKey);
+                dsBtn.setAttribute('href', urlObj.pathname.split('/').pop() + urlObj.search);
+            } catch (err) {
+                const sep = baseHref.indexOf('?') !== -1 ? '&' : '?';
+                dsBtn.setAttribute('href', baseHref + sep + 'key=' + encodeURIComponent(activeKey));
+            }
+        }
+
         // --- BỔ SUNG: HÀM CHUYỂN GIAO DIỆN SANG VIEW & QUAY LẠI FORM ---
         function switchToViewMode(resData, fallbackCode) {
             document.getElementById('form-input').style.display = 'none';
@@ -611,7 +649,9 @@
                 sessionStorage.setItem('didi_active_view_key', String(resolvedKey).trim());
             }
             updateViewRedeemCfLink(resData, fallbackCode);
+            updateViewDanhSachLink(resData, fallbackCode);
         }
+
         // --- BỔ SUNG: HIỂN THỊ KẾT QUẢ KHI LUỒNG `key` CHẠY TÍCH ĐIỂM ---
         function renderKeyScanResult(resData, fallbackCode) {
             const resultDiv = document.getElementById('result');
@@ -639,6 +679,7 @@
                     ${added > 0 ? `<div style="margin-top:4px;font-weight:800;color:#007b16;">Đã cộng: +${added} điểm</div>` : ""}
                     <span class="time">Thời gian: ${timeStr}</span>
                     <span class="points-info">Số điểm hiện tại: <span>${points}</span></span>
+                    <p style="margin: 0px; color: #990900; font-weight: bold; font-size: 14px;">Chú ý: Vì chi phí đầu vào tăng cao, từ ngày 01/01/2027 Di Di xin phép nâng mức tích điểm đổi thưởng lên 20 điểm/ly. Thành viên VIP có giảm trừ. Cảm ơn bạn đã thấu hiểu!</p>
                     <button type="button" class="view-card-btn" onclick="window.location.reload()">Xem điểm tích lũy</button>
                 </div>
             `;
@@ -796,6 +837,7 @@
                 sessionStorage.setItem('didi_active_view_key', keyFromURL);
             }
             updateViewRedeemCfLink(null, codeFromURL ? codeFromURL.trim().toUpperCase() : "");
+            updateViewDanhSachLink(null, codeFromURL ? codeFromURL.trim().toUpperCase() : "");
 
             if (keyFromURL) {
                 openViewByKey(keyFromURL, codeFromURL ? codeFromURL.trim().toUpperCase() : "");
