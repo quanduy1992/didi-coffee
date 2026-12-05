@@ -556,7 +556,7 @@
             }
         }
 
-        // --- BỔ SUNG: GẮN KEY VÀO LINK VONG-QUAY.HTML KHI VIEW THẺ TRẢ VỀ ---
+        // --- CẬP NHẬT: GẮN SĐT VÀO LINK VONG-QUAY.HTML KHI VIEW THẺ TRẢ VỀ ---
         function updateViewVongQuayLink(resData, fallbackCode) {
             const vqBtn = document.getElementById('viewVongQuayBtn');
             if (!vqBtn) return;
@@ -564,29 +564,33 @@
             const baseHref = vqBtn.dataset.baseHref || vqBtn.getAttribute('href') || 'vong-quay.html';
             vqBtn.dataset.baseHref = baseHref;
 
-            const urlParams = new URLSearchParams(window.location.search);
-            const keyFromUrl = (urlParams.get('key') || urlParams.get('secret_key') || urlParams.get('secret') || "").trim();
-            const keyFromRes = (resData && (resData.key || resData.secret_key))
-                ? String(resData.key || resData.secret_key).trim()
-                : "";
-            const keyFromSession = (typeof sessionStorage !== "undefined")
-                ? (sessionStorage.getItem('didi_active_view_key') || "").trim()
-                : "";
+            const metaEl = document.getElementById('viewCustMeta');
+            const metaText = metaEl ? metaEl.innerText : '';
+            const phoneFromMetaMatch = metaText.match(/SĐT:\s*([0-9+\-\s.]+)/i);
+            const phoneFromMeta = phoneFromMetaMatch ? phoneFromMetaMatch[1].replace(/\D/g, '') : '';
 
-            const activeKey = keyFromRes || keyFromUrl || keyFromSession;
+            const phoneFromRes = (resData && resData.phone) ? String(resData.phone).replace(/\D/g, '') : '';
+            const phoneFromInput = (document.getElementById('cusPhone') && document.getElementById('cusPhone').value)
+                ? document.getElementById('cusPhone').value.replace(/\D/g, '')
+                : '';
+            const phoneFromStorage = (typeof localStorage !== 'undefined')
+                ? (localStorage.getItem('didi_customer_phone') || localStorage.getItem('userPhone') || '').replace(/\D/g, '')
+                : '';
 
-            if (!activeKey) {
+            const activePhone = phoneFromRes || phoneFromMeta || phoneFromInput || phoneFromStorage;
+
+            if (!activePhone) {
                 vqBtn.setAttribute('href', baseHref);
                 return;
             }
 
             try {
                 const urlObj = new URL(baseHref, window.location.href);
-                urlObj.searchParams.set('key', activeKey);
+                urlObj.searchParams.set('phone', activePhone);
                 vqBtn.setAttribute('href', urlObj.pathname.split('/').pop() + urlObj.search);
             } catch (err) {
                 const sep = baseHref.indexOf('?') !== -1 ? '&' : '?';
-                vqBtn.setAttribute('href', baseHref + sep + 'key=' + encodeURIComponent(activeKey));
+                vqBtn.setAttribute('href', baseHref + sep + 'phone=' + encodeURIComponent(activePhone));
             }
         }
 
