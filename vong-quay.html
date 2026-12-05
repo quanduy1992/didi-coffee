@@ -37,8 +37,7 @@
 </head>
 <body>
     <div class="card"> 
-        <button id="spinBtn" disabled style="width: 100%; opacity: 0.5; cursor: not-allowed;">Vòng quay tạm ngưng</button>
-        <!--<h2 id="shopTitle">🎡 VÒNG QUAY DI DI</h2>
+        <h2 id="shopTitle">🎡 VÒNG QUAY DI DI</h2>
         <p id="sub-title" style="color: #8d6e63; font-size: 14px; margin-top: -10px;">Đang tải cấu hình...</p>
         
         <div id="wheel-container">
@@ -46,12 +45,14 @@
             <canvas id="wheel" width="300" height="300"></canvas>
         </div>
 
-        <div id="pointDisplay" style="text-align: center; margin: 10px 0; font-weight: bold;"></div>-->
+        <div id="pointDisplay" style="text-align: center; margin: 10px 0; font-weight: bold;"></div>
 
-        <!--<div class="controls" id="form-input">
-            <label>Số điện thoại:</label>
-            <input type="tel" id="phone" placeholder="Nhập số điện thoại để quay" oninput="checkPointRealtime()" style="width:100%; padding:10px; margin:10px 0;">
-            Đồng hồ đếm ngược vòng quay
+        <div class="controls" id="form-input">
+            <div id="phoneInputGroup">
+                <label>Số điện thoại:</label>
+                <input type="tel" id="phone" placeholder="Nhập số điện thoại để quay" oninput="checkPointRealtime()" style="width:100%; padding:10px; margin:10px 0;">
+            </div>
+            <!-- Đồng hồ đếm ngược vòng quay -->
             <div id="countdown-timer" style="text-align: center; margin: 10px 0; font-family: Arial, sans-serif;">
                 <span style="font-size: 13px; font-weight: bold; color: #5d4037; display: block; margin-bottom: 5px;">⏳ Vòng quay mở sau:</span>
                 <div style="display: inline-flex; gap: 8px; font-weight: bold;">
@@ -61,18 +62,18 @@
                     <div style="background: #d32f2f; color: white; padding: 5px 8px; border-radius: 4px; min-width: 35px;"><span id="seconds">00</span><br><sub style="font-size: 9px; font-weight: normal;">Giây</sub></div>
                 </div>
             </div>
-            Nút QUAY NGAY và QUAY THỬ hiện sẵn nhưng bị khóa mờ
+            <!-- Nút QUAY NGAY và QUAY THỬ hiện sẵn nhưng bị khóa mờ -->
             <button id="spinBtn" onclick="checkAndSpin()" disabled style="width: 100%; opacity: 0.5; cursor: not-allowed;">QUAY NGAY</button>
-            <button id="testBtn" onclick="testSpin()" style="width: 100%; margin-top: 8px; background-color: #795548; color: white; display: block;"></button>
-        </div>-->
+            <!-- <button id="testBtn" onclick="testSpin()" style="width: 100%; margin-top: 8px; background-color: #795548; color: white; display: block;"></button> -->
+        </div>
 
         <div id="result"></div>
 
-        <!--<div class="nav-menu">
+        <div class="nav-menu">
             <a href="index.html" class="nav-item"><i>⭐</i> Tích điểm</a>
             <a href="danhsach.html" class="nav-item"><i>📜</i> Danh sách</a>
             <a href="vong-quay.html" class="nav-item active"><i>🎡</i> Quay thưởng</a>
-        </div>-->
+        </div>
     </div>
 
     <script src="config.js"></script>
@@ -84,6 +85,8 @@
         let currentClientPoints = 0; 
         let currentCustomerName = ""; 
         let currentRealSpinCount = 0; // Biến lưu số lần đã quay thật từ sheet
+        let activeMemberKey = ""; // Lưu key thành viên hiện tại (thay cho nhập SĐT tay)
+        let activeCustomerCode = ""; // Lưu mã KH nếu có trả về từ key
 
         const GIFTS = ["Tặng 20 ly", "Tặng 5 Ly", "Tặng 40 ly", "Giỏ quà tết", "Tặng 10 ly", "Tặng 30 Ly", "Tặng 50 ly", "Giỏ quà tết"];
         const COLORS = ["#d32f2f", "#f1c40f", "#d32f2f", "#f1c40f","#d32f2f", "#f1c40f", "#d32f2f", "#f1c40f"];
@@ -126,6 +129,68 @@
 
         let currentRotation = 0;
 
+        function setTestBtnDisabled(disabled) {
+            const testBtn = document.getElementById('testBtn');
+            if (testBtn) {
+                testBtn.disabled = disabled;
+            }
+        }
+
+        function requestJsonp(urlStr, timeoutMs) {
+            return new Promise((resolve, reject) => {
+                const cbName = "didiVqCb_" + Date.now() + "_" + Math.floor(Math.random() * 100000);
+                const scriptTag = document.createElement("script");
+                let done = false;
+
+                const cleanup = function() {
+                    try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+                    if (scriptTag && scriptTag.parentNode) {
+                        scriptTag.parentNode.removeChild(scriptTag);
+                    }
+                };
+
+                const timer = setTimeout(function() {
+                    if (done) return;
+                    done = true;
+                    cleanup();
+                    reject(new Error("JSONP timeout"));
+                }, timeoutMs || 15000);
+
+                window[cbName] = function(data) {
+                    if (done) return;
+                    done = true;
+                    clearTimeout(timer);
+                    cleanup();
+                    resolve(data);
+                };
+
+                const sep = urlStr.indexOf("?") !== -1 ? "&" : "?";
+                scriptTag.src = `${urlStr}${sep}callback=${encodeURIComponent(cbName)}&t=${Date.now()}`;
+                scriptTag.onerror = function() {
+                    if (done) return;
+                    done = true;
+                    clearTimeout(timer);
+                    cleanup();
+                    reject(new Error("JSONP network error"));
+                };
+                document.body.appendChild(scriptTag);
+            });
+        }
+
+        function getKeyFromContext() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const fromUrl = (urlParams.get('key') || urlParams.get('secret_key') || urlParams.get('secret') || "").trim();
+            if (fromUrl) {
+                try { sessionStorage.setItem('didi_active_view_key', fromUrl); } catch (e) {}
+                return fromUrl;
+            }
+            try {
+                const fromSession = (sessionStorage.getItem('didi_active_view_key') || "").trim();
+                if (fromSession) return fromSession;
+            } catch (e) {}
+            return "";
+        }
+
         function drawWheel() {
             const canvas = document.getElementById('wheel');
             const ctx = canvas.getContext('2d');
@@ -161,12 +226,86 @@
             ctx.stroke();
         }
 
+        // --- BỔ SUNG: KIỂM TRA ĐIỂM & SỐ LẦN QUAY THẬT BẰNG KEY (THAY CHO SĐT) ---
+        function checkPointByKey(keyValue) {
+            if (isProcessing) return;
+            const cleanKey = String(keyValue || "").trim();
+            const btn = document.getElementById('spinBtn');
+            const display = document.getElementById('pointDisplay');
+            const phoneGroup = document.getElementById('phoneInputGroup');
+
+            if (phoneGroup) {
+                phoneGroup.style.display = 'none';
+            }
+
+            if (!cleanKey) {
+                display.innerHTML = "❌ Thiếu mã key thành viên!";
+                btn.disabled = true;
+                btn.innerText = "QUAY NGAY";
+                return;
+            }
+
+            display.innerHTML = "⏳ Đang kiểm tra thông tin thẻ...";
+
+            const viewUrl = `${scriptURL}?action=view&key=${encodeURIComponent(cleanKey)}&secret_key=${encodeURIComponent(cleanKey)}`;
+            requestJsonp(viewUrl, 15000)
+                .then(data => {
+                    if (!data || data.status !== "SUCCESS") {
+                        throw new Error((data && data.message) || "Không tìm thấy thông tin thẻ");
+                    }
+
+                    currentClientPoints = parseFloat(data.points) || 0;
+                    currentCustomerName = data.name || "Khách";
+                    activeCustomerCode = (data.code || data.ma_khach || "").trim();
+
+                    if (data.phone) {
+                        const phoneInput = document.getElementById('phone');
+                        if (phoneInput) phoneInput.value = String(data.phone).trim();
+                    }
+
+                    if (data.realSpinCount !== undefined && data.realSpinCount !== null) {
+                        currentRealSpinCount = parseInt(data.realSpinCount, 10) || 0;
+                    }
+
+                    const codeLabel = activeCustomerCode ? ` (${activeCustomerCode})` : "";
+                    display.innerHTML = `Chào <b>${currentCustomerName}</b>${codeLabel}! Bạn có: <b>${currentClientPoints}</b> điểm`;
+
+                    btn.disabled = currentClientPoints < spinPoints;
+                    btn.innerText = currentClientPoints < spinPoints ? "CHƯA ĐỦ ĐIỂM" : "QUAY NGAY";
+                })
+                .catch(err => {
+                    currentCustomerName = "Khách";
+                    display.innerHTML = "❌ " + ((err && err.message) || "Key không hợp lệ hoặc không có điểm tích lũy");
+                    btn.disabled = true;
+                    btn.innerText = "QUAY NGAY";
+                });
+
+            const phoneVal = (document.getElementById('phone') && document.getElementById('phone').value.trim()) || "";
+            const countUrl = `${scriptURL}?action=check_spin_count&key=${encodeURIComponent(cleanKey)}&secret_key=${encodeURIComponent(cleanKey)}&phone=${encodeURIComponent(phoneVal)}`;
+            requestJsonp(countUrl, 15000)
+                .then(resCount => {
+                    if (resCount && resCount.realSpinCount !== undefined) {
+                        currentRealSpinCount = parseInt(resCount.realSpinCount, 10) || 0;
+                    }
+                })
+                .catch(() => {
+                    if (!currentRealSpinCount) currentRealSpinCount = 0;
+                });
+        }
+
         window.onload = function() {
             drawWheel();
             if (typeof CONFIG !== 'undefined' && CONFIG.SHOP_NAME) {
                 document.getElementById('shopTitle').innerText = "🎡 " + CONFIG.SHOP_NAME;
                 document.getElementById('sub-title').innerText = `Đổi ${spinPoints} điểm còn lại = 1 lượt quay`;
             }
+
+            activeMemberKey = getKeyFromContext();
+            if (activeMemberKey) {
+                checkPointByKey(activeMemberKey);
+                return;
+            }
+
             const savedPhone = localStorage.getItem('didi_customer_phone') || localStorage.getItem('userPhone');
             if (savedPhone) {
                 document.getElementById('phone').value = savedPhone;
@@ -177,6 +316,10 @@
         // Hàm kiểm tra điểm và đồng thời lấy số lần đã quay thật từ Trang tính 1
         function checkPointRealtime() {
             if (isProcessing) return;
+            if (activeMemberKey) {
+                checkPointByKey(activeMemberKey);
+                return;
+            }
             const phone = document.getElementById('phone').value.trim();
             const btn = document.getElementById('spinBtn');
             const display = document.getElementById('pointDisplay');
@@ -230,12 +373,13 @@
                 alert("Vòng quay chưa mở! Vui lòng chờ đến ngày 27/11/2026.");
                 return; 
             }
+            const keyToUse = activeMemberKey || getKeyFromContext();
             const phone = document.getElementById('phone').value.trim().replace(/[^0-9]/g, "");
             const btn = document.getElementById('spinBtn');
             const resDiv = document.getElementById('result');
 
-            if (phone.length < 10) { 
-                resDiv.innerHTML = "<div class='error'>❌ Vui lòng nhập đúng SĐT!</div>";
+            if (!keyToUse && phone.length < 10) { 
+                resDiv.innerHTML = "<div class='error'>❌ Thiếu key thành viên hoặc SĐT không hợp lệ!</div>";
                 return; 
             }
 
@@ -248,7 +392,7 @@
 
             isProcessing = true;
             btn.disabled = true;
-            document.getElementById('testBtn').disabled = true;
+            setTestBtnDisabled(true);
             btn.innerText = "🎡 ĐANG QUAY...";
             resDiv.innerHTML = "";
 
@@ -273,8 +417,10 @@
             currentRotation += 1440 + (targetDegree - (currentRotation % 360) + 360) % 360;
             document.getElementById('wheel').style.transform = `rotate(${currentRotation}deg)`;
 
-            // Gửi dữ liệu quay thật ngầm lên server (Lưu vào Trang tính 1 với từ khóa VONG_QUAY)
-            fetch(`${scriptURL}?action=vong_quay&phone=${phone}&gift=${encodeURIComponent(giftName)}&points=${spinPoints}`);
+            // Gửi dữ liệu quay thật ngầm lên server (Lưu vào Trang tính 1 với từ khóa VONG_QUAY, ưu tiên dùng key)
+            const keyParam = keyToUse ? `&key=${encodeURIComponent(keyToUse)}&secret_key=${encodeURIComponent(keyToUse)}` : "";
+            const codeParam = activeCustomerCode ? `&code=${encodeURIComponent(activeCustomerCode)}&ma_khach=${encodeURIComponent(activeCustomerCode)}` : "";
+            fetch(`${scriptURL}?action=vong_quay${keyParam}${codeParam}&phone=${encodeURIComponent(phone)}&gift=${encodeURIComponent(giftName)}&points=${spinPoints}`, { mode: 'no-cors' });
 
             currentClientPoints = Math.max(0, currentClientPoints - spinPoints);
 
@@ -299,7 +445,7 @@
                 document.getElementById('pointDisplay').innerHTML = `Số điểm còn lại: <b>${currentClientPoints}</b> điểm`;
                 
                 isProcessing = false;
-                document.getElementById('testBtn').disabled = false;
+                setTestBtnDisabled(false);
                 btn.disabled = currentClientPoints < spinPoints;
                 btn.innerText = currentClientPoints < spinPoints ? "CHƯA ĐỦ ĐIỂM" : "QUAY NGAY";
             }, 4000);
@@ -313,9 +459,9 @@
             const phone = document.getElementById('phone').value.trim();
 
             isProcessing = true;
-            testBtn.disabled = true;
+            if (testBtn) testBtn.disabled = true;
             btn.disabled = true;
-            testBtn.innerText = "🎡 ĐANG QUAY THỬ...";
+            if (testBtn) testBtn.innerText = "🎡 ĐANG QUAY THỬ...";
             resDiv.innerHTML = "";
 
             const totalWeight = TEST_GIFT_DATA.reduce((sum, item) => sum + item.weight, 0);
@@ -332,7 +478,8 @@
             currentRotation += 1440 + (targetDegree - (currentRotation % 360) + 360) % 360;
             document.getElementById('wheel').style.transform = `rotate(${currentRotation}deg)`;
 
-            fetch(`${scriptURL}?action=save_test_history&phone=${phone}&name=${encodeURIComponent(currentCustomerName || 'Khách')}&gift=${encodeURIComponent(giftName)}`, { mode: 'no-cors' });
+            const keyParam = activeMemberKey ? `&key=${encodeURIComponent(activeMemberKey)}&secret_key=${encodeURIComponent(activeMemberKey)}` : "";
+            fetch(`${scriptURL}?action=save_test_history${keyParam}&phone=${encodeURIComponent(phone)}&name=${encodeURIComponent(currentCustomerName || 'Khách')}&gift=${encodeURIComponent(giftName)}`, { mode: 'no-cors' });
 
             setTimeout(() => {
                 resDiv.innerHTML = `
@@ -350,8 +497,10 @@
                 }
 
                 isProcessing = false;
-                testBtn.disabled = false;
-                testBtn.innerText = "QUAY THỬ (KHÔNG TRỪ ĐIỂM)";
+                if (testBtn) {
+                    testBtn.disabled = false;
+                    testBtn.innerText = "QUAY THỬ (KHÔNG TRỪ ĐIỂM)";
+                }
                 btn.disabled = currentClientPoints < spinPoints;
             }, 4000);
         }
