@@ -300,6 +300,16 @@
                 document.getElementById('sub-title').innerText = `Đổi ${spinPoints} điểm còn lại = 1 lượt quay`;
             }
 
+            const urlParams = new URLSearchParams(window.location.search);
+            const phoneFromUrl = (urlParams.get('phone') || "").replace(/\D/g, "");
+            if (phoneFromUrl) {
+                const phoneGroup = document.getElementById('phoneInputGroup');
+                if (phoneGroup) phoneGroup.style.display = 'none';
+                document.getElementById('phone').value = phoneFromUrl;
+                checkPointRealtime();
+                return;
+            }
+
             activeMemberKey = getKeyFromContext();
             if (activeMemberKey) {
                 checkPointByKey(activeMemberKey);
