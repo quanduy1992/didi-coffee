@@ -377,3 +377,33 @@
             font-weight: 700;
             cursor: pointer;
         }
+        #viewDoiQuaTetBtn.view-redeem-cf::before {
+            content: "🎁 ";
+        }
+        .view-tet-redeem-panel {
+            display: none;
+            margin-top: 10px;
+            padding: 12px;
+            border-radius: 12px;
+            background: #fff8f2;
+            border: 1.5px solid #e6b89c;
+            text-align: center;
+        }
+        .view-tet-redeem-title {
+            font-size: 14px;
+            font-weight: 800;
+            color: #990900;
+            margin-bottom: 6px;
+        }
+        .view-tet-redeem-desc {
+            font-size: 12.5px;
+            font-weight: 700;
+            color: #5c2415;
+            margin-bottom: 10px;
+        }
+        .view-tet-redeem-msg {
+            margin-top: 8px;
+            font-size: 12.5px;
+            font-weight: 700;
+            min-height: 18px;
+        }
