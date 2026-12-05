@@ -6,6 +6,11 @@
     <title>Di Di Coffee</title>
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="style-index.css">
+    <style>
+        #viewDoiQuaTetBtn.view-redeem-cf::before {
+            content: "🎁 ";
+        }
+    </style>
 </head>
 <body>
     <div class="card">
@@ -42,6 +47,7 @@
                 <a id="viewRedeemCfBtn" class="view-redeem-cf" href="">Đổi Cà Phê</a>
                 <a id="viewDanhSachBtn" class="view-redeem-cf" href="danhsach.html">Danh Sách</a>
                 <!--<a id="viewVongQuayBtn" class="view-redeem-cf" href="vong-quay.html">Vòng Quay</a>-->
+                <a id="viewDoiQuaTetBtn" class="view-redeem-cf" href="doi-qua-tet.html">Đổi quà tết</a>
                 <div id="viewRedeemPanel" class="view-redeem-panel">
                     <div id="viewCupPickerWrap">
                         <div class="view-redeem-title">Bạn muốn đổi mấy ly?</div>
@@ -214,6 +220,36 @@
             }
         }
 
+        // --- BỔ SUNG: GẮN KEY VÀO NÚT ĐỔI QUÀ TẾT (doi-qua-tet.html?key=...) ---
+        function updateViewDoiQuaTetLink(resData, fallbackCode) {
+            const tetBtn = document.getElementById('viewDoiQuaTetBtn');
+            if (!tetBtn) return;
+
+            const baseHref = tetBtn.dataset.baseHref || tetBtn.getAttribute('href') || 'doi-qua-tet.html';
+            tetBtn.dataset.baseHref = baseHref;
+
+            const urlParams = new URLSearchParams(window.location.search);
+            const keyFromUrl = (urlParams.get('key') || urlParams.get('secret_key') || urlParams.get('secret') || "").trim();
+            const keyFromRes = (resData && (resData.key || resData.secret_key)) ? String(resData.key || resData.secret_key).trim() : "";
+            const keyFromSession = (typeof sessionStorage !== "undefined") ? (sessionStorage.getItem('didi_active_view_key') || "").trim() : "";
+
+            const activeKey = keyFromRes || keyFromUrl || keyFromSession;
+
+            if (!activeKey) {
+                tetBtn.setAttribute('href', baseHref);
+                return;
+            }
+
+            try {
+                const urlObj = new URL(baseHref, window.location.href);
+                urlObj.searchParams.set('key', activeKey);
+                tetBtn.setAttribute('href', urlObj.pathname.split('/').pop() + urlObj.search);
+            } catch (err) {
+                const sep = baseHref.indexOf('?') !== -1 ? '&' : '?';
+                tetBtn.setAttribute('href', baseHref + sep + 'key=' + encodeURIComponent(activeKey));
+            }
+        }
+
         // --- BỔ SUNG: HÀM CHUYỂN GIAO DIỆN SANG VIEW & QUAY LẠI FORM ---
         function switchToViewMode(resData, fallbackCode) {
             document.getElementById('form-input').style.display = 'none';
@@ -313,6 +349,7 @@
             updateViewRedeemCfLink(resData, fallbackCode);
             updateViewDanhSachLink(resData, fallbackCode);
             updateViewVongQuayLink(resData, fallbackCode);
+            updateViewDoiQuaTetLink(resData, fallbackCode);
         }
 
         // --- BỔ SUNG: HIỂN THỊ KẾT QUẢ KHI LUỒNG `key` CHẠY TÍCH ĐIỂM ---
@@ -448,7 +485,7 @@
                 resultDiv.innerHTML = "<div class='error'>❌ Không kiểm tra được khóa bảo mật (quá thời gian). Đã tạm dừng để tránh tích điểm nhầm!</div><button type='button' class='btn-back-scan' onclick='switchToFormMode()'>Mở giao diện thủ công</button>";
             }, 15000);
 
-           window.googleCallback = function(resData) {
+            window.googleCallback = function(resData) {
                 clearTimeout(safetyTimeout);
                 resultDiv.innerHTML = "";
                 const oldScript = document.getElementById('api-call');
@@ -502,6 +539,7 @@
             updateViewRedeemCfLink(null, codeFromURL ? codeFromURL.trim().toUpperCase() : "");
             updateViewDanhSachLink(null, codeFromURL ? codeFromURL.trim().toUpperCase() : "");
             updateViewVongQuayLink(null, codeFromURL ? codeFromURL.trim().toUpperCase() : "");
+            updateViewDoiQuaTetLink(null, codeFromURL ? codeFromURL.trim().toUpperCase() : "");
 
             if (keyFromURL) {
                 openViewByKey(keyFromURL, codeFromURL ? codeFromURL.trim().toUpperCase() : "");
