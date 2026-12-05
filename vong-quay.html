@@ -196,7 +196,26 @@
                 document.body.appendChild(scriptTag);
             });
         }
-
+        function goBackToViewCard(e) {
+            if (e) e.preventDefault();
+        
+            const urlParams = new URLSearchParams(window.location.search);
+            const keyFromUrl = (urlParams.get('key') || urlParams.get('secret_key') || urlParams.get('secret') || "").trim();
+            const keyFromLocal = (typeof localStorage !== "undefined")
+                ? (localStorage.getItem('didi_last_view_key') || "").trim()
+                : "";
+            const keyFromSession = (typeof sessionStorage !== "undefined")
+                ? (sessionStorage.getItem('didi_active_view_key') || "").trim()
+                : "";
+        
+            const targetKey = keyFromUrl || keyFromLocal || keyFromSession || viewCardKeyForBack;
+        
+            if (targetKey) {
+                window.location.href = 'index.html?key=' + encodeURIComponent(targetKey);
+            } else {
+                window.location.href = 'index.html';
+            }
+        }
         function getKeyFromContext() {
             const urlParams = new URLSearchParams(window.location.search);
             const fromUrl = (urlParams.get('key') || urlParams.get('secret_key') || urlParams.get('secret') || "").trim();
