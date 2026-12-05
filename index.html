@@ -242,6 +242,9 @@
         #viewDanhSachBtn.view-redeem-cf::before {
             content: "📜 ";
         }
+        #viewVongQuayBtn.view-redeem-cf::before {
+            content: "🎡 ";
+        }
         .view-card-btn {
             cursor: pointer;
             width: 100%;
@@ -418,6 +421,7 @@
                 </div>
                 <a id="viewRedeemCfBtn" class="view-redeem-cf" href="">Đổi Cà Phê</a>
                 <a id="viewDanhSachBtn" class="view-redeem-cf" href="danhsach.html">Danh Sách</a>
+                <a id="viewVongQuayBtn" class="view-redeem-cf" href="vong-quay.html">Vòng Quay</a>
                 <div id="viewRedeemPanel" class="view-redeem-panel">
                     <div id="viewCupPickerWrap">
                         <div class="view-redeem-title">Bạn muốn đổi mấy ly?</div>
@@ -552,6 +556,40 @@
             }
         }
 
+        // --- BỔ SUNG: GẮN KEY VÀO LINK VONG-QUAY.HTML KHI VIEW THẺ TRẢ VỀ ---
+        function updateViewVongQuayLink(resData, fallbackCode) {
+            const vqBtn = document.getElementById('viewVongQuayBtn');
+            if (!vqBtn) return;
+
+            const baseHref = vqBtn.dataset.baseHref || vqBtn.getAttribute('href') || 'vong-quay.html';
+            vqBtn.dataset.baseHref = baseHref;
+
+            const urlParams = new URLSearchParams(window.location.search);
+            const keyFromUrl = (urlParams.get('key') || urlParams.get('secret_key') || urlParams.get('secret') || "").trim();
+            const keyFromRes = (resData && (resData.key || resData.secret_key))
+                ? String(resData.key || resData.secret_key).trim()
+                : "";
+            const keyFromSession = (typeof sessionStorage !== "undefined")
+                ? (sessionStorage.getItem('didi_active_view_key') || "").trim()
+                : "";
+
+            const activeKey = keyFromRes || keyFromUrl || keyFromSession;
+
+            if (!activeKey) {
+                vqBtn.setAttribute('href', baseHref);
+                return;
+            }
+
+            try {
+                const urlObj = new URL(baseHref, window.location.href);
+                urlObj.searchParams.set('key', activeKey);
+                vqBtn.setAttribute('href', urlObj.pathname.split('/').pop() + urlObj.search);
+            } catch (err) {
+                const sep = baseHref.indexOf('?') !== -1 ? '&' : '?';
+                vqBtn.setAttribute('href', baseHref + sep + 'key=' + encodeURIComponent(activeKey));
+            }
+        }
+
         // --- BỔ SUNG: HÀM CHUYỂN GIAO DIỆN SANG VIEW & QUAY LẠI FORM ---
         function switchToViewMode(resData, fallbackCode) {
             document.getElementById('form-input').style.display = 'none';
@@ -650,6 +688,7 @@
             }
             updateViewRedeemCfLink(resData, fallbackCode);
             updateViewDanhSachLink(resData, fallbackCode);
+            updateViewVongQuayLink(resData, fallbackCode);
         }
 
         // --- BỔ SUNG: HIỂN THỊ KẾT QUẢ KHI LUỒNG `key` CHẠY TÍCH ĐIỂM ---
@@ -838,6 +877,7 @@
             }
             updateViewRedeemCfLink(null, codeFromURL ? codeFromURL.trim().toUpperCase() : "");
             updateViewDanhSachLink(null, codeFromURL ? codeFromURL.trim().toUpperCase() : "");
+            updateViewVongQuayLink(null, codeFromURL ? codeFromURL.trim().toUpperCase() : "");
 
             if (keyFromURL) {
                 openViewByKey(keyFromURL, codeFromURL ? codeFromURL.trim().toUpperCase() : "");
