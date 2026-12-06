@@ -4,6 +4,11 @@ const CONFIG = {
     SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbztRrDBSK2PB9XQbnODJeRPvdob5Lye1o1fHlj2MgKh82e_55gUZMv1FAHPzvZ0wLPanQ/exec',
     
     // Bạn có thể thêm các cấu hình khác sau này tại đây
+    CF_DEN:10000,
+    CF_SUA: 13000,
+    CF_MUOI: 16000,
+    TRA_TAC: 10000,
+    TRA_THAI: 13000,
     REDEEM_POINTS: 15,
     VIP_DISCOUNT: 1,
     SPIN_POINTS: 200,
