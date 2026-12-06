@@ -1,7 +1,7 @@
 // File này lưu trữ các cấu hình dùng chung cho toàn bộ hệ thống Di Di Coffee
 const CONFIG = {
     // Dán link Web App của bạn vào đây một lần duy nhất Di Di Coffee Nghĩ Lễ: 30/04 - 02/05
-    SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbyrVOTohRmt0rqjwyOMCwdlkpfbY9nIYp6rZ2PrDJYkTQVo6ku4vXTazsPtn8R0YFujkQ/exec',
+    SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbyHwVBtV3ZlkSCawVWbCxB2b_9LuMqIFNutDR7nPc10H2fesF_nC5ztNE8v1FojlSLDBg/exec',
     
     // Bạn có thể thêm các cấu hình khác sau này tại đây
     CF_DEN:10000,
