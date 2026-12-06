@@ -41,7 +41,18 @@
                 </div>
                 <a id="viewRedeemCfBtn" class="view-redeem-cf" href="">Đổi Cà Phê</a>
                 <a id="viewDanhSachBtn" class="view-redeem-cf" href="danhsach.html">Danh Sách</a>
-                <!--<a id="viewVongQuayBtn" class="view-redeem-cf" href="vong-quay.html">Vòng Quay</a>-->
+                <a id="viewVongQuayBtn" class="view-redeem-cf" href="vong-quay.html">Vòng Quay</a>
+                <button type="button" id="viewDoiQuaTetBtn" class="view-redeem-cf">Đổi 300 điểm = Hộp quà tết</button>
+
+                <div id="viewTetRedeemPanel" class="view-tet-redeem-panel">
+                    <div class="view-tet-redeem-desc" id="viewTetRedeemDesc"></div>
+                    <div class="view-redeem-actions" id="viewTetRedeemActions">
+                        <button type="button" class="view-redeem-confirm" id="viewTetRedeemConfirmBtn">Xác nhận đổi quà</button>
+                        <button type="button" class="view-redeem-cancel" id="viewTetRedeemCancelBtn">Hủy</button>
+                    </div>
+                    <div class="view-tet-redeem-msg" id="viewTetRedeemMsg"></div>
+                </div>
+
                 <div id="viewRedeemPanel" class="view-redeem-panel">
                     <div id="viewCupPickerWrap">
                         <div class="view-redeem-title">Bạn muốn đổi mấy ly?</div>
@@ -84,6 +95,21 @@
     <script src="config.js"></script> 
     <script src="hoadao.js"></script> 
     <script>
+        function getTetGiftPoints() {
+            if (typeof CONFIG !== "undefined" && CONFIG && CONFIG.GIFT_POINTS !== undefined && CONFIG.GIFT_POINTS !== null) {
+                return Math.max(1, Number(CONFIG.GIFT_POINTS) || 300);
+            }
+            return 300;
+        }
+
+        function syncTetGiftLabels() {
+            const giftPts = getTetGiftPoints();
+            const btnEl = document.getElementById("viewDoiQuaTetBtn");
+            if (btnEl) {
+                btnEl.textContent = `Đổi ${giftPts} điểm = Hộp quà tết`;
+            }
+        }
+
         // --- BỔ SUNG: ĐỊNH DẠNG SỐ TIỀN CỘT G (VNĐ) ---
         function formatColGVnd(resData) {
             if (!resData || typeof resData !== 'object') return "0 VNĐ";
@@ -219,6 +245,7 @@
             document.getElementById('form-input').style.display = 'none';
             document.getElementById('result').innerHTML = '';
             document.getElementById('viewInfoBox').style.display = 'block';
+            syncTetGiftLabels();
 
             const name = resData.name || ('Khách ' + fallbackCode);
             const vndText = formatColGVnd(resData);
@@ -448,7 +475,7 @@
                 resultDiv.innerHTML = "<div class='error'>❌ Không kiểm tra được khóa bảo mật (quá thời gian). Đã tạm dừng để tránh tích điểm nhầm!</div><button type='button' class='btn-back-scan' onclick='switchToFormMode()'>Mở giao diện thủ công</button>";
             }, 15000);
 
-           window.googleCallback = function(resData) {
+            window.googleCallback = function(resData) {
                 clearTimeout(safetyTimeout);
                 resultDiv.innerHTML = "";
                 const oldScript = document.getElementById('api-call');
@@ -486,6 +513,8 @@
             if (typeof CONFIG !== 'undefined' && CONFIG.SHOP_NAME) {
                 document.getElementById('shopTitle').innerText = "☕ " + CONFIG.SHOP_NAME;
             }
+            syncTetGiftLabels();
+
             const urlParams = new URLSearchParams(window.location.search);
             const codeFromURL = urlParams.get('code');
             const keyFromURL = (urlParams.get('key') || urlParams.get('secret_key') || urlParams.get('secret') || "").trim();
@@ -656,11 +685,39 @@
         // --- BỔ SUNG: KHÁCH TỰ NHẤN ĐỔI Ở CHẾ ĐỘ VIEW (KHÔNG GỬI SECRET_KEY) ---
         let viewCurrentCustomer = {
             code: "",
+            key: "",
             name: "",
             points: 0,
             isVip: false
         };
         let viewSelectedCups = 1;
+
+        function getActiveViewKey() {
+            const urlParams = new URLSearchParams(window.location.search);
+            const keyFromUrl = (urlParams.get("key") || urlParams.get("secret_key") || urlParams.get("secret") || "").trim();
+            const keyFromSession = (typeof sessionStorage !== "undefined")
+                ? (sessionStorage.getItem("didi_active_view_key") || "").trim()
+                : "";
+            return (viewCurrentCustomer.key || keyFromUrl || keyFromSession || "").trim();
+        }
+
+        function syncCurrentViewCustomerFromDom() {
+            const nameText = (document.getElementById("viewCustName") && document.getElementById("viewCustName").innerText) || "";
+            const metaText = (document.getElementById("viewCustMeta") && document.getElementById("viewCustMeta").innerText) || "";
+            const ptsText = (document.getElementById("viewCustPoints") && document.getElementById("viewCustPoints").innerText) || "0";
+            const cardEl = document.getElementById("viewProfileCard");
+            const codeMatch = metaText.match(/Mã KH:\s*([^\s•]+)/i);
+            const urlParams = new URLSearchParams(window.location.search);
+            const fallbackCode = (urlParams.get("code") || (document.getElementById("inputCode") && document.getElementById("inputCode").value) || "").trim().toUpperCase();
+
+            viewCurrentCustomer = {
+                code: (codeMatch && codeMatch[1]) ? codeMatch[1].trim().toUpperCase() : fallbackCode,
+                key: getActiveViewKey(),
+                name: nameText.trim(),
+                points: parseFloat(String(ptsText).replace(/[^\d.-]/g, "")) || 0,
+                isVip: !!(cardEl && cardEl.classList.contains("is-vip"))
+            };
+        }
 
         function getViewRedeemUnitPoints() {
             return Math.max(1, parseInt((typeof CONFIG !== "undefined" && CONFIG && CONFIG.REDEEM_POINTS) || 15, 10) || 15);
@@ -706,6 +763,13 @@
             if (pickerWrap) {
                 pickerWrap.style.display = visible ? "" : "none";
             }
+            if (actionsEl) {
+                actionsEl.style.display = visible ? "flex" : "none";
+            }
+        }
+
+        function setViewTetRedeemControlsVisible(visible) {
+            const actionsEl = document.getElementById("viewTetRedeemActions");
             if (actionsEl) {
                 actionsEl.style.display = visible ? "flex" : "none";
             }
@@ -826,7 +890,6 @@
                 }
             };
 
-            // Không gửi secret_key; chỉ gửi vip_discount khi khách là VIP (lấy từ CONFIG.VIP_DISCOUNT)
             const params = new URLSearchParams({
                 action: "doi_diem_qr",
                 code: code,
@@ -857,32 +920,172 @@
             document.body.appendChild(scriptTag);
         }
 
+        // --- ĐỔI QUÀ TẾT THEO CONFIG.GIFT_POINTS NGAY TẠI CHỖ (GỬI KEY LÊN SCRIPT TRỪ ĐIỂM) ---
+        function submitTetGiftRedeem() {
+            syncCurrentViewCustomerFromDom();
+            const giftPts = getTetGiftPoints();
+            const msgEl = document.getElementById("viewTetRedeemMsg");
+            const confirmBtn = document.getElementById("viewTetRedeemConfirmBtn");
+            const keyVal = getActiveViewKey();
+            const code = (viewCurrentCustomer.code || "").trim().toUpperCase();
+
+            setViewTetRedeemControlsVisible(false);
+
+            if (!keyVal) {
+                if (msgEl) {
+                    msgEl.style.color = "#990900";
+                    msgEl.textContent = "❌ Không tìm thấy key thẻ để đổi hộp quà tết.";
+                }
+                return;
+            }
+
+            if (typeof CONFIG === "undefined" || !CONFIG.SCRIPT_URL) {
+                if (msgEl) {
+                    msgEl.style.color = "#990900";
+                    msgEl.textContent = "❌ Thiếu CONFIG.SCRIPT_URL.";
+                }
+                return;
+            }
+
+            if (confirmBtn) {
+                confirmBtn.disabled = true;
+                confirmBtn.textContent = "Đang xử lý...";
+            }
+            if (msgEl) {
+                msgEl.style.color = "#5c2415";
+                msgEl.textContent = `⌛ Đang đổi ${giftPts} điểm lấy Hộp quà tết...`;
+            }
+
+            const cbName = "didiTetGiftCb_" + Date.now() + "_" + Math.floor(Math.random() * 100000);
+            const scriptTag = document.createElement("script");
+            let finished = false;
+
+            const cleanup = function() {
+                try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+                if (scriptTag && scriptTag.parentNode) {
+                    scriptTag.parentNode.removeChild(scriptTag);
+                }
+            };
+
+            const resetBtn = function() {
+                if (confirmBtn) {
+                    confirmBtn.disabled = false;
+                    confirmBtn.textContent = "Xác nhận đổi quà";
+                }
+            };
+
+            const safetyTimeout = setTimeout(function() {
+                if (finished) return;
+                finished = true;
+                cleanup();
+                resetBtn();
+                if (msgEl) {
+                    msgEl.style.color = "#990900";
+                    msgEl.textContent = "❌ Quá thời gian phản hồi từ máy chủ!";
+                }
+            }, 20000);
+
+            window[cbName] = function(resData) {
+                if (finished) return;
+                finished = true;
+                clearTimeout(safetyTimeout);
+                cleanup();
+                resetBtn();
+
+                if (resData && resData.status === "SUCCESS") {
+                    const deducted = Number(resData.deducted) || giftPts;
+                    const newPoints = (resData.points !== undefined && resData.points !== null)
+                        ? Number(resData.points)
+                        : Math.max(0, viewCurrentCustomer.points - deducted);
+
+                    viewCurrentCustomer.points = newPoints;
+                    const pointsEl = document.getElementById("viewCustPoints");
+                    if (pointsEl) pointsEl.innerText = newPoints + " điểm";
+
+                    const listEl = document.getElementById("viewHistoryList");
+                    if (listEl) {
+                        const emptyItem = listEl.querySelector(".view-history-time");
+                        if (emptyItem && emptyItem.textContent.includes("Chưa có lịch sử")) {
+                            listEl.innerHTML = "";
+                        }
+                        const li = document.createElement("li");
+                        li.className = "view-history-item";
+                        const timeNow = new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+                        li.innerHTML = `
+                            <div>
+                                <div class="view-history-note">Đổi Hộp quà tết (-${deducted} điểm)</div>
+                                <div class="view-history-time">${timeNow}</div>
+                            </div>
+                            <div class="view-history-delta minus">-${deducted} đ</div>
+                        `;
+                        listEl.prepend(li);
+                    }
+
+                    updateViewRedeemPreview();
+                    if (msgEl) {
+                        msgEl.style.color = "#007b16";
+                        msgEl.textContent = `✅ Đổi hộp quà tết thành công (-${deducted} điểm). Còn ${newPoints} điểm!`;
+                    }
+                } else {
+                    if (msgEl) {
+                        msgEl.style.color = "#990900";
+                        msgEl.textContent = "❌ " + ((resData && resData.message) || "Không thể đổi hộp quà tết.");
+                    }
+                }
+            };
+
+            const params = new URLSearchParams({
+                action: "doi_qua_tet",
+                key: keyVal,
+                secret_key: keyVal,
+                code: code,
+                ma_khach: code,
+                points: String(giftPts),
+                so_diem: String(giftPts),
+                gift_points: String(giftPts),
+                qua: "Hộp quà tết",
+                callback: cbName,
+                t: String(Date.now())
+            });
+
+            scriptTag.src = `${CONFIG.SCRIPT_URL}?${params.toString()}`;
+            scriptTag.onerror = function() {
+                if (finished) return;
+                finished = true;
+                clearTimeout(safetyTimeout);
+                cleanup();
+                resetBtn();
+                if (msgEl) {
+                    msgEl.style.color = "#990900";
+                    msgEl.textContent = "❌ Lỗi kết nối máy chủ khi đổi quà tết!";
+                }
+            };
+            document.body.appendChild(scriptTag);
+        }
+
         (function initGuestViewRedeemUi() {
+            syncTetGiftLabels();
+
             const redeemBtn = document.getElementById("viewRedeemCfBtn");
             const panelEl = document.getElementById("viewRedeemPanel");
             const cancelBtn = document.getElementById("viewRedeemCancelBtn");
             const confirmBtn = document.getElementById("viewRedeemConfirmBtn");
             const msgEl = document.getElementById("viewRedeemMsg");
 
+            const tetBtn = document.getElementById("viewDoiQuaTetBtn");
+            const tetPanelEl = document.getElementById("viewTetRedeemPanel");
+            const tetDescEl = document.getElementById("viewTetRedeemDesc");
+            const tetConfirmBtn = document.getElementById("viewTetRedeemConfirmBtn");
+            const tetCancelBtn = document.getElementById("viewTetRedeemCancelBtn");
+            const tetMsgEl = document.getElementById("viewTetRedeemMsg");
+
             if (redeemBtn && panelEl) {
                 redeemBtn.addEventListener("click", function(e) {
                     e.preventDefault();
+                    if (tetPanelEl) tetPanelEl.style.display = "none";
                     const isOpen = panelEl.style.display === "block";
                     if (!isOpen) {
-                        const nameText = (document.getElementById("viewCustName") && document.getElementById("viewCustName").innerText) || "";
-                        const metaText = (document.getElementById("viewCustMeta") && document.getElementById("viewCustMeta").innerText) || "";
-                        const ptsText = (document.getElementById("viewCustPoints") && document.getElementById("viewCustPoints").innerText) || "0";
-                        const cardEl = document.getElementById("viewProfileCard");
-                        const codeMatch = metaText.match(/Mã KH:\s*([^\s•]+)/i);
-                        const urlParams = new URLSearchParams(window.location.search);
-                        const fallbackCode = (urlParams.get("code") || (document.getElementById("inputCode") && document.getElementById("inputCode").value) || "").trim().toUpperCase();
-
-                        viewCurrentCustomer = {
-                            code: (codeMatch && codeMatch[1]) ? codeMatch[1].trim().toUpperCase() : fallbackCode,
-                            name: nameText.trim(),
-                            points: parseFloat(String(ptsText).replace(/[^\d.-]/g, "")) || 0,
-                            isVip: !!(cardEl && cardEl.classList.contains("is-vip"))
-                        };
+                        syncCurrentViewCustomerFromDom();
                         setViewRedeemControlsVisible(true);
                         if (msgEl) msgEl.textContent = "";
                         setViewSelectedCups(1);
@@ -909,6 +1112,39 @@
                 confirmBtn.addEventListener("click", function() {
                     setViewRedeemControlsVisible(false);
                     submitGuestViewRedeem(viewSelectedCups);
+                });
+            }
+
+            if (tetBtn && tetPanelEl) {
+                tetBtn.addEventListener("click", function() {
+                    syncTetGiftLabels();
+                    if (panelEl) panelEl.style.display = "none";
+                    const isOpen = tetPanelEl.style.display === "block";
+                    if (!isOpen) {
+                        syncCurrentViewCustomerFromDom();
+                        const giftPts = getTetGiftPoints();
+                        setViewTetRedeemControlsVisible(true);
+                        if (tetDescEl) {
+                            tetDescEl.innerHTML = `Đang có: <strong>${viewCurrentCustomer.points} điểm</strong> — trừ <strong>${giftPts} điểm</strong> để đổi Hộp quà tết?`;
+                        }
+                        if (tetMsgEl) tetMsgEl.textContent = "";
+                    }
+                    tetPanelEl.style.display = isOpen ? "none" : "block";
+                });
+            }
+
+            if (tetCancelBtn && tetPanelEl) {
+                tetCancelBtn.addEventListener("click", function() {
+                    tetPanelEl.style.display = "none";
+                    setViewTetRedeemControlsVisible(true);
+                    if (tetMsgEl) tetMsgEl.textContent = "";
+                });
+            }
+
+            if (tetConfirmBtn) {
+                tetConfirmBtn.addEventListener("click", function() {
+                    setViewTetRedeemControlsVisible(false);
+                    submitTetGiftRedeem();
                 });
             }
         })();
