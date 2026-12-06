@@ -110,6 +110,28 @@
             }
         }
 
+        // --- BỔ SUNG: ĐỊNH DẠNG DÒNG BÁO TRỪ TIỀN KHI TÍCH ĐIỂM THÀNH CÔNG ---
+        function formatScanDeductLabel(resData) {
+            if (!resData || typeof resData !== "object") return "Đã - 0 VNĐ";
+            const payMode = String(resData.pay_mode || resData.payMode || "").toUpperCase();
+            if (payMode === "TIEN_MAT") return "Đã - 0 VNĐ";
+
+            let rawDeduct = 0;
+            if (resData.deducted_money !== undefined && resData.deducted_money !== null && resData.deducted_money !== "") {
+                rawDeduct = Number(String(resData.deducted_money).replace(/[^\d.-]/g, "")) || 0;
+            } else if (resData.deducted_text !== undefined && resData.deducted_text !== null && resData.deducted_text !== "") {
+                rawDeduct = Number(String(resData.deducted_text).replace(/[^\d.-]/g, "")) || 0;
+            } else if (payMode === "TRU_TK" && resData.order_money !== undefined) {
+                rawDeduct = Number(String(resData.order_money).replace(/[^\d.-]/g, "")) || 0;
+            }
+
+            const absMoney = Math.abs(rawDeduct);
+            if (absMoney > 0) {
+                return "Đã trừ -" + absMoney.toLocaleString("vi-VN") + " VNĐ";
+            }
+            return "Đã - 0 VNĐ";
+        }
+
         // --- BỔ SUNG: ĐỊNH DẠNG SỐ TIỀN CỘT G (VNĐ) ---
         function formatColGVnd(resData) {
             if (!resData || typeof resData !== 'object') return "0 VNĐ";
@@ -357,6 +379,7 @@
             const name = (resData && resData.name) ? resData.name : ("Khách " + code);
             const added = (resData && resData.added !== undefined && resData.added !== null) ? Number(resData.added) : 0;
             const points = (resData && resData.points !== undefined && resData.points !== null) ? Number(resData.points) : 0;
+            const deductLabel = formatScanDeductLabel(resData);
 
             if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
 
@@ -368,6 +391,7 @@
                     <div>✅ TÍCH ĐIỂM THÀNH CÔNG!</div>
                     <div style="margin-top:4px;font-weight:700;">${name}${code ? " (" + code + ")" : ""}</div>
                     ${added > 0 ? `<div style="margin-top:4px;font-weight:800;color:#007b16;">Đã cộng: +${added} điểm</div>` : ""}
+                    <div style="margin-top:4px;font-weight:800;color:#b71c1c;">${deductLabel}</div>
                     <span class="time">Thời gian: ${timeStr}</span>
                     <span class="points-info">Số điểm hiện tại: <span>${points}</span></span>
                     <p style="margin: 0px; color: #990900; font-weight: bold; font-size: 14px;">Chú ý: Vì chi phí đầu vào tăng cao, từ ngày 01/01/2027 Di Di xin phép nâng mức tích điểm đổi thưởng lên 20 điểm/ly. Thành viên VIP có giảm trừ. Cảm ơn bạn đã thấu hiểu!</p>
@@ -634,9 +658,11 @@
                     if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
                     const now = new Date();
                     const timeStr = now.toLocaleDateString('vi-VN') + " " + now.toLocaleTimeString('vi-VN');
+                    const deductLabel = formatScanDeductLabel(resData);
                     resultDiv.innerHTML = `
                         <div class="success-box">
                             <div>✅ TÍCH ĐIỂM THÀNH CÔNG!</div>
+                            <div style="margin-top:4px;font-weight:800;color:#b71c1c;">${deductLabel}</div>
                             <span class="time">Thời gian: ${timeStr}</span>
                             <span class="points-info">Số điểm hiện tại: <span>${resData.points}</span></span>
                         </div>
