@@ -568,10 +568,19 @@
                 return;
             }
 
+            if (!Array.isArray(allCustomers) || allCustomers.length === 0) {
+                box.innerHTML = '<div class="suggest-item"><span class="suggest-sub">Chưa tải được danh sách khách (bấm Tải lại)</span></div>';
+                box.style.display = "block";
+                return;
+            }
+
             const matched = allCustomers.filter(function(c) {
-                const nameNorm = removeAccents(c.name);
-                const keyNorm = removeAccents(c.key);
-                const phoneNorm = String(c.phone || "").replace(/\D/g, "");
+                const cName = c.name || c.ten || "";
+                const cKey = c.key || c.ma || "";
+                const cPhone = c.phone || c.sdt || "";
+                const nameNorm = removeAccents(cName);
+                const keyNorm = removeAccents(cKey);
+                const phoneNorm = String(cPhone).replace(/\D/g, "");
                 return nameNorm.includes(cleanKw) || keyNorm.includes(cleanKw) || phoneNorm.includes(cleanKw);
             }).slice(0, 12);
 
@@ -583,16 +592,20 @@
 
             box.innerHTML = "";
             matched.forEach(function(c) {
+                const cName = c.name || c.ten || "Khách hàng";
+                const cKey = c.key || c.ma || "";
+                const cPhone = c.phone || c.sdt || "";
+                const cTk = Number(c.tk) || 0;
                 const div = document.createElement("div");
                 div.className = "suggest-item";
-                div.onclick = function() { selectCustomer(c); };
+                div.onclick = function() { selectCustomer(Object.assign({}, c, { name: cName, key: cKey, phone: cPhone, tk: cTk })); };
                 const ptsVal = formatPts(c.points);
                 div.innerHTML = `
                     <div>
-                        <div class="suggest-name">${c.name} (${c.key})</div>
-                        <div class="suggest-sub">SĐT: ${c.phone || "---"} • <strong>${ptsVal} điểm</strong> ${c.isVip ? "• VIP" : ""}</div>
+                        <div class="suggest-name">${cName} ${cKey ? "(" + cKey + ")" : ""}</div>
+                        <div class="suggest-sub">SĐT: ${cPhone || "---"} • <strong>${ptsVal} điểm</strong> ${c.isVip ? "• VIP" : ""}</div>
                     </div>
-                    <div class="suggest-tk">TK: ${formatVnd(c.tk)}</div>
+                    <div class="suggest-tk">TK: ${formatVnd(cTk)}</div>
                 `;
                 box.appendChild(div);
             });
@@ -601,13 +614,15 @@
 
         function selectCustomer(cust) {
             selectedCustomer = cust;
-            document.getElementById("custSearch").value = cust.name + " (" + cust.key + ")";
+            const cName = cust.name || cust.ten || "Khách hàng";
+            const cKey = cust.key || cust.ma || "";
+            document.getElementById("custSearch").value = cName + (cKey ? " (" + cKey + ")" : "");
             document.getElementById("clearCustBtn").style.display = "block";
             document.getElementById("suggestList").style.display = "none";
 
-            document.getElementById("selName").innerText = cust.name;
-            document.getElementById("selKey").innerText = cust.key;
-            document.getElementById("selPhone").innerText = cust.phone || "---";
+            document.getElementById("selName").innerText = cName;
+            document.getElementById("selKey").innerText = cKey || "---";
+            document.getElementById("selPhone").innerText = cust.phone || cust.sdt || "---";
             document.getElementById("selTk").innerText = formatVnd(cust.tk);
             document.getElementById("selVip").style.display = cust.isVip ? "inline-block" : "none";
             document.getElementById("selectedCard").style.display = "block";
@@ -676,7 +691,7 @@
                     allCustomers = Array.isArray(res.customers) ? res.customers : [];
                     renderPendingOrders(Array.isArray(res.pending) ? res.pending : []);
                     if (selectedCustomer) {
-                        const updated = allCustomers.find(function(c) { return c.key === selectedCustomer.key; });
+                        const updated = allCustomers.find(function(c) { return (c.key || c.ma) === (selectedCustomer.key || selectedCustomer.ma); });
                         if (updated) selectCustomer(updated);
                     }
                 } else {
