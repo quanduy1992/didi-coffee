@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Lên Đơn Nhanh - Di Di Coffee</title>
     <style>
-        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+- { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
         body {
             margin: 0;
             padding: 12px;
@@ -444,6 +444,11 @@
             return (Number(num) || 0).toLocaleString("vi-VN") + "đ";
         }
 
+        function formatPts(num) {
+            const val = Number(num) || 0;
+            return Math.round(val * 100) / 100;
+        }
+
         function renderMenuButtons() {
             const grid = document.getElementById("menuGrid");
             grid.innerHTML = "";
@@ -581,10 +586,11 @@
                 const div = document.createElement("div");
                 div.className = "suggest-item";
                 div.onclick = function() { selectCustomer(c); };
+                const ptsVal = formatPts(c.points);
                 div.innerHTML = `
                     <div>
                         <div class="suggest-name">${c.name} (${c.key})</div>
-                        <div class="suggest-sub">SĐT: ${c.phone || "---"} ${c.isVip ? "• VIP" : ""}</div>
+                        <div class="suggest-sub">SĐT: ${c.phone || "---"} • <strong>${ptsVal} điểm</strong> ${c.isVip ? "• VIP" : ""}</div>
                     </div>
                     <div class="suggest-tk">TK: ${formatVnd(c.tk)}</div>
                 `;
