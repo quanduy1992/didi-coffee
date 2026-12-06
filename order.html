@@ -347,7 +347,7 @@
 <body>
     <div class="wrap">
         <div class="header">
-            <h1>☕ LÊN ĐƠN CHỜ QUÉT THẺ</h1>
+            <h1 id="pageHeaderTitle">☕ LÊN ĐƠN CHỜ QUÉT THẺ</h1>
             <button type="button" class="btn-reload" onclick="loadCustomersAndPending()">↻ Tải lại</button>
         </div>
 
@@ -411,15 +411,28 @@
 
     <script src="config.js"></script>
     <script>
-        // CHỈNH GIÁ TỪNG MÓN TẠI ĐÂY (ĐƠN VỊ: VNĐ)
+        const DEFAULT_PRICES = {
+            CF_DEN: 10000,
+            CF_SUA: 13000,
+            CF_MUOI: 16000,
+            TRA_TAC: 10000,
+            TRA_THAI: 13000
+        };
+
+        function getConfigPrice(key) {
+            if (typeof CONFIG !== "undefined" && CONFIG && CONFIG[key] !== undefined && CONFIG[key] !== null) {
+                const n = Number(CONFIG[key]);
+                if (!isNaN(n)) return n;
+            }
+            return DEFAULT_PRICES[key] || 0;
+        }
+
         const MENU_ITEMS = [
-            { id: "cf_den", name: "Cf đen", price: 12000 },
-            { id: "cf_sua", name: "Cf sữa", price: 15000 },
-            { id: "cf_muoi", name: "Cf muối", price: 18000 },
-            { id: "bac_xiu", name: "Bạc xỉu", price: 18000 },
-            { id: "tra_tac", name: "Trà tắc", price: 12000 },
-            { id: "tra_tac_thai", name: "Trà tắc thái", price: 15000 },
-            { id: "sam", name: "Sâm", price: 12000 }
+            { id: "CF_DEN", name: "Cf đen", get price() { return getConfigPrice(this.id); } },
+            { id: "CF_SUA", name: "Cf sữa", get price() { return getConfigPrice(this.id); } },
+            { id: "CF_MUOI", name: "Cf muối", get price() { return getConfigPrice(this.id); } },
+            { id: "TRA_TAC", name: "Trà tắc", get price() { return getConfigPrice(this.id); } },
+            { id: "TRA_THAI", name: "Trà thái", get price() { return getConfigPrice(this.id); } }
         ];
 
         let allCustomers = [];
@@ -767,6 +780,10 @@
         });
 
         window.onload = function() {
+            if (typeof CONFIG !== "undefined" && CONFIG && CONFIG.SHOP_NAME) {
+                document.title = "Lên Đơn Nhanh - " + CONFIG.SHOP_NAME;
+                document.getElementById("pageHeaderTitle").innerText = "☕ LÊN ĐƠN - " + CONFIG.SHOP_NAME.toUpperCase();
+            }
             renderMenuButtons();
             renderCart();
             loadCustomersAndPending();
