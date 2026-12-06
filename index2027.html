@@ -114,6 +114,7 @@
         function formatColGVnd(resData) {
             if (!resData || typeof resData !== 'object') return "0 VNĐ";
             const rawVal =
+                resData.tk !== undefined ? resData.tk :
                 resData.colG !== undefined ? resData.colG :
                 resData.col_g !== undefined ? resData.col_g :
                 resData.g !== undefined ? resData.g :
@@ -126,7 +127,8 @@
                 const trimmed = rawVal.trim();
                 if (!trimmed) return "0 VNĐ";
                 if (/vnd|đ/i.test(trimmed)) return trimmed;
-                const numericStr = Number(trimmed.replace(/[^\d.-]/g, ""));
+                const cleaned = trimmed.replace(/\s+/g, "").replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".");
+                const numericStr = Number(cleaned.replace(/[^\d.-]/g, ""));
                 if (!isNaN(numericStr)) {
                     return numericStr.toLocaleString("vi-VN") + " VNĐ";
                 }
@@ -137,7 +139,6 @@
             if (isNaN(num)) return "0 VNĐ";
             return num.toLocaleString("vi-VN") + " VNĐ";
         }
-
         // --- BỔ SUNG: GẮN KEY VÀO NÚT ĐỔI CF KHI KHÁCH ĐANG VIEW BẰNG THẺ ---
         function updateViewRedeemCfLink(resData, fallbackCode) {
             const btnEl = document.getElementById('viewRedeemCfBtn');
