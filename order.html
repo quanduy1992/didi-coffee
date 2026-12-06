@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Lên Đơn Nhanh - Di Di Coffee</title>
+    <style>
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            margin: 0;
+            padding: 12px;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: #f5efe6;
+            color: #3e2723;
+        }
+        .wrap {
+            max-width: 520px;
+            margin: 0 auto;
+        }
+        .header {
+            background: linear-gradient(135deg, #5d4037, #3e2723);
+            color: #fff;
+            padding: 12px 14px;
+            border-radius: 12px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        .header h1 {
+            margin: 0;
+            font-size: 17px;
+            letter-spacing: 0.3px;
+        }
+        .btn-reload {
+            background: rgba(255,255,255,0.18);
+            color: #fff;
+            border: 1px solid rgba(255,255,255,0.35);
+            border-radius: 8px;
+            padding: 6px 10px;
+            font-size: 12px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .box {
+            background: #fff;
+            border-radius: 12px;
+            padding: 12px;
+            margin-bottom: 10px;
+            box-shadow: 0 2px 8px rgba(62, 39, 35, 0.08);
+        }
+        .box-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: #5d4037;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+        }
+        .search-row {
+            position: relative;
+        }
+        .search-input {
+            width: 100%;
+            padding: 11px 36px 11px 12px;
+            font-size: 15px;
+            border: 2px solid #d7ccc8;
+            border-radius: 10px;
+            outline: none;
+            font-weight: 600;
+            color: #3e2723;
+        }
+        .search-input:focus {
+            border-color: #6d4c41;
+        }
+        .clear-cust {
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: #efebe9;
+            border: none;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            font-weight: bold;
+            color: #5d4037;
+            cursor: pointer;
+            display: none;
+        }
+        .suggest-list {
+            margin-top: 6px;
+            max-height: 190px;
+            overflow-y: auto;
+            border: 1px solid #e0d6cc;
+            border-radius: 10px;
+            display: none;
+            background: #fffdfb;
+        }
+        .suggest-item {
+            padding: 10px 12px;
+            border-bottom: 1px solid #f0e6dc;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .suggest-item:last-child { border-bottom: none; }
+        .suggest-item:active { background: #f3e5d8; }
+        .suggest-name { font-weight: 700; font-size: 14px; }
+        .suggest-sub { font-size: 12px; color: #795548; }
+        .suggest-tk {
+            font-weight: 800;
+            font-size: 13px;
+            color: #007b16;
+            background: #e8f5e9;
+            padding: 4px 8px;
+            border-radius: 6px;
+        }
+        .selected-card {
+            margin-top: 8px;
+            background: #fdf8f2;
+            border: 1.5px solid #d7b899;
+            border-radius: 10px;
+            padding: 10px 12px;
+            display: none;
+        }
+        .selected-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-weight: 800;
+            font-size: 15px;
+        }
+        .vip-tag {
+            background: #ffb300;
+            color: #3e2723;
+            font-size: 11px;
+            padding: 2px 7px;
+            border-radius: 6px;
+            font-weight: 800;
+            margin-left: 6px;
+        }
+        .selected-meta {
+            margin-top: 4px;
+            font-size: 13px;
+            color: #5d4037;
+            display: flex;
+            justify-content: space-between;
+        }
+        .menu-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+        }
+        .drink-btn {
+            background: #fff8f0;
+            border: 2px solid #d7ccc8;
+            border-radius: 12px;
+            padding: 12px 10px;
+            text-align: left;
+            cursor: pointer;
+            position: relative;
+            transition: transform 0.06s, border-color 0.12s;
+        }
+        .drink-btn:active {
+            transform: scale(0.97);
+            background: #f3e5d8;
+        }
+        .drink-btn.has-qty {
+            border-color: #2e7d32;
+            background: #f1f8e9;
+        }
+        .drink-name {
+            font-size: 15px;
+            font-weight: 800;
+            color: #3e2723;
+        }
+        .drink-price {
+            font-size: 13px;
+            font-weight: 600;
+            color: #795548;
+            margin-top: 3px;
+        }
+        .drink-badge {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            background: #2e7d32;
+            color: #fff;
+            font-size: 13px;
+            font-weight: 800;
+            min-width: 26px;
+            height: 26px;
+            border-radius: 13px;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 0 7px;
+        }
+        .drink-btn.has-qty .drink-badge {
+            display: flex;
+        }
+        .cart-list {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .cart-empty {
+            text-align: center;
+            color: #8d6e63;
+            font-size: 13px;
+            padding: 10px 0;
+        }
+        .cart-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #faf6f2;
+            padding: 8px 10px;
+            border-radius: 8px;
+        }
+        .cart-row-info {
+            font-size: 14px;
+            font-weight: 700;
+        }
+        .cart-row-sub {
+            font-size: 12px;
+            color: #795548;
+            font-weight: 500;
+        }
+        .qty-ctrl {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .qty-btn {
+            width: 30px;
+            height: 30px;
+            border-radius: 8px;
+            border: 1px solid #bcaaa4;
+            background: #fff;
+            font-size: 17px;
+            font-weight: 800;
+            color: #3e2723;
+            cursor: pointer;
+        }
+        .qty-num {
+            font-weight: 800;
+            font-size: 15px;
+            min-width: 18px;
+            text-align: center;
+        }
+        .pay-modes {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-top: 10px;
+        }
+        .pay-btn {
+            padding: 10px 8px;
+            border-radius: 10px;
+            border: 2px solid #d7ccc8;
+            background: #fff;
+            font-size: 13px;
+            font-weight: 700;
+            color: #5d4037;
+            cursor: pointer;
+        }
+        .pay-btn.active {
+            border-color: #1565c0;
+            background: #e3f2fd;
+            color: #0d47a1;
+        }
+        .summary-bar {
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px dashed #d7ccc8;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 15px;
+            font-weight: 800;
+        }
+        .summary-money {
+            font-size: 18px;
+            color: #b71c1c;
+        }
+        .warn-balance {
+            margin-top: 6px;
+            font-size: 12px;
+            font-weight: 700;
+            color: #c62828;
+            display: none;
+        }
+        .btn-save {
+            width: 100%;
+            margin-top: 10px;
+            padding: 14px;
+            border: none;
+            border-radius: 12px;
+            background: #2e7d32;
+            color: #fff;
+            font-size: 16px;
+            font-weight: 800;
+            cursor: pointer;
+            box-shadow: 0 3px 10px rgba(46, 125, 50, 0.3);
+        }
+        .btn-save:disabled {
+            background: #9e9e9e;
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+        .status-msg {
+            margin-top: 8px;
+            text-align: center;
+            font-size: 13px;
+            font-weight: 700;
+        }
+        .pending-item {
+            border: 1px solid #e0d6cc;
+            border-radius: 10px;
+            padding: 9px 11px;
+            margin-bottom: 7px;
+            background: #fffdf9;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+        .pending-main {
+            font-size: 13px;
+            line-height: 1.4;
+        }
+        .btn-cancel-order {
+            background: #ffebee;
+            color: #c62828;
+            border: 1px solid #ef9a9a;
+            border-radius: 8px;
+            padding: 6px 9px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+        }
+    </style>
+</head>
+<body>
+    <div class="wrap">
+        <div class="header">
+            <h1>☕ LÊN ĐƠN CHỜ QUÉT THẺ</h1>
+            <button type="button" class="btn-reload" onclick="loadCustomersAndPending()">↻ Tải lại</button>
+        </div>
+
+        <!-- 1. CHỌN KHÁCH HÀNG -->
+        <div class="box">
+            <div class="box-title">1. Chọn khách hàng</div>
+            <div class="search-row">
+                <input type="text" id="custSearch" class="search-input" placeholder="Gõ tên, 3 số cuối SĐT hoặc mã DI-..." autocomplete="off">
+                <button type="button" id="clearCustBtn" class="clear-cust" onclick="clearSelectedCustomer()">×</button>
+            </div>
+            <div id="suggestList" class="suggest-list"></div>
+
+            <div id="selectedCard" class="selected-card">
+                <div class="selected-top">
+                    <span><span id="selName">---</span><span id="selVip" class="vip-tag" style="display:none;">VIP</span></span>
+                    <span id="selKey" style="color:#6d4c41;font-size:13px;">---</span>
+                </div>
+                <div class="selected-meta">
+                    <span>SĐT: <strong id="selPhone">---</strong></span>
+                    <span>Số dư TK: <strong id="selTk" style="color:#007b16;">0đ</strong></span>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. CHỌN MÓN NHANH -->
+        <div class="box">
+            <div class="box-title">2. Bấm chọn món (+1 ly)</div>
+            <div class="menu-grid" id="menuGrid"></div>
+        </div>
+
+        <!-- 3. TÓM TẮT & LƯU ĐƠN -->
+        <div class="box">
+            <div class="box-title">3. Chi tiết đơn hàng</div>
+            <div id="cartList" class="cart-list">
+                <div class="cart-empty">Chưa chọn món nào</div>
+            </div>
+
+            <div class="pay-modes">
+                <button type="button" class="pay-btn active" id="payTkBtn" onclick="setPayMode('TRU_TK')">💳 Trừ TK thẻ</button>
+                <button type="button" class="pay-btn" id="payCashBtn" onclick="setPayMode('TIEN_MAT')">💵 Tiền mặt (Tích điểm)</button>
+            </div>
+
+            <div class="summary-bar">
+                <span>Tổng: <span id="totalCups">0</span> ly</span>
+                <span class="summary-money" id="totalMoney">0đ</span>
+            </div>
+            <div id="warnBalance" class="warn-balance">⚠️ Số dư TK của khách đang thấp hơn tiền đơn này!</div>
+
+            <button type="button" id="btnSaveOrder" class="btn-save" onclick="submitPendingOrder()">LƯU ĐƠN CHỜ QUÉT</button>
+            <div id="statusMsg" class="status-msg"></div>
+        </div>
+
+        <!-- 4. DANH SÁCH ĐƠN ĐANG CHỜ QUÉT -->
+        <div class="box">
+            <div class="box-title">Đơn đang chờ khách quét (<span id="pendingCount">0</span>)</div>
+            <div id="pendingList">
+                <div class="cart-empty">Đang tải danh sách...</div>
+            </div>
+        </div>
+    </div>
+
+    <script src="config.js"></script>
+    <script>
+        // CHỈNH GIÁ TỪNG MÓN TẠI ĐÂY (ĐƠN VỊ: VNĐ)
+        const MENU_ITEMS = [
+            { id: "cf_den", name: "Cf đen", price: 12000 },
+            { id: "cf_sua", name: "Cf sữa", price: 15000 },
+            { id: "cf_muoi", name: "Cf muối", price: 18000 },
+            { id: "bac_xiu", name: "Bạc xỉu", price: 18000 },
+            { id: "tra_tac", name: "Trà tắc", price: 12000 },
+            { id: "tra_tac_thai", name: "Trà tắc thái", price: 15000 },
+            { id: "sam", name: "Sâm", price: 12000 }
+        ];
+
+        let allCustomers = [];
+        let selectedCustomer = null;
+        let cart = {};
+        let payMode = "TRU_TK";
+
+        function formatVnd(num) {
+            return (Number(num) || 0).toLocaleString("vi-VN") + "đ";
+        }
+
+        function renderMenuButtons() {
+            const grid = document.getElementById("menuGrid");
+            grid.innerHTML = "";
+            MENU_ITEMS.forEach(function(item) {
+                const qty = cart[item.id] || 0;
+                const btn = document.createElement("button");
+                btn.type = "button";
+                btn.className = "drink-btn" + (qty > 0 ? " has-qty" : "");
+                btn.onclick = function() { addDrink(item.id, 1); };
+                btn.innerHTML = `
+                    <div class="drink-name">${item.name}</div>
+                    <div class="drink-price">${formatVnd(item.price)}</div>
+                    <div class="drink-badge">${qty}</div>
+                `;
+                grid.appendChild(btn);
+            });
+        }
+
+        function addDrink(id, delta) {
+            const next = (cart[id] || 0) + delta;
+            if (next <= 0) {
+                delete cart[id];
+            } else {
+                cart[id] = next;
+            }
+            renderMenuButtons();
+            renderCart();
+        }
+
+        function setPayMode(mode) {
+            payMode = mode;
+            document.getElementById("payTkBtn").classList.toggle("active", mode === "TRU_TK");
+            document.getElementById("payCashBtn").classList.toggle("active", mode === "TIEN_MAT");
+            checkBalanceWarning();
+        }
+
+        function getCartSummary() {
+            let totalCups = 0;
+            let totalMoney = 0;
+            const parts = [];
+
+            MENU_ITEMS.forEach(function(item) {
+                const qty = cart[item.id] || 0;
+                if (qty > 0) {
+                    totalCups += qty;
+                    totalMoney += qty * item.price;
+                    parts.push(qty + " " + item.name);
+                }
+            });
+
+            return {
+                totalCups: totalCups,
+                totalMoney: totalMoney,
+                itemsText: parts.join(", ")
+            };
+        }
+
+        function checkBalanceWarning() {
+            const warnEl = document.getElementById("warnBalance");
+            const summary = getCartSummary();
+            if (payMode === "TRU_TK" && selectedCustomer && summary.totalMoney > (Number(selectedCustomer.tk) || 0)) {
+                warnEl.style.display = "block";
+            } else {
+                warnEl.style.display = "none";
+            }
+        }
+
+        function renderCart() {
+            const listEl = document.getElementById("cartList");
+            const summary = getCartSummary();
+
+            document.getElementById("totalCups").innerText = summary.totalCups;
+            document.getElementById("totalMoney").innerText = formatVnd(summary.totalMoney);
+            checkBalanceWarning();
+
+            if (summary.totalCups === 0) {
+                listEl.innerHTML = '<div class="cart-empty">Chưa chọn món nào</div>';
+                return;
+            }
+
+            listEl.innerHTML = "";
+            MENU_ITEMS.forEach(function(item) {
+                const qty = cart[item.id] || 0;
+                if (qty <= 0) return;
+                const row = document.createElement("div");
+                row.className = "cart-row";
+                row.innerHTML = `
+                    <div>
+                        <div class="cart-row-info">${item.name}</div>
+                        <div class="cart-row-sub">${formatVnd(item.price)} x ${qty} = ${formatVnd(item.price * qty)}</div>
+                    </div>
+                    <div class="qty-ctrl">
+                        <button type="button" class="qty-btn" onclick="addDrink('${item.id}', -1)">−</button>
+                        <span class="qty-num">${qty}</span>
+                        <button type="button" class="qty-btn" onclick="addDrink('${item.id}', 1)">+</button>
+                    </div>
+                `;
+                listEl.appendChild(row);
+            });
+        }
+
+        function removeAccents(str) {
+            return String(str || "")
+                .normalize("NFD")
+                .replace(/[\u0300-\u036f]/g, "")
+                .replace(/đ/g, "d")
+                .replace(/Đ/g, "D")
+                .toLowerCase();
+        }
+
+        function renderCustomerSuggestions(keyword) {
+            const box = document.getElementById("suggestList");
+            const cleanKw = removeAccents(keyword).trim();
+            if (!cleanKw) {
+                box.style.display = "none";
+                box.innerHTML = "";
+                return;
+            }
+
+            const matched = allCustomers.filter(function(c) {
+                const nameNorm = removeAccents(c.name);
+                const keyNorm = removeAccents(c.key);
+                const phoneNorm = String(c.phone || "").replace(/\D/g, "");
+                return nameNorm.includes(cleanKw) || keyNorm.includes(cleanKw) || phoneNorm.includes(cleanKw);
+            }).slice(0, 12);
+
+            if (matched.length === 0) {
+                box.innerHTML = '<div class="suggest-item"><span class="suggest-sub">Không tìm thấy khách phù hợp</span></div>';
+                box.style.display = "block";
+                return;
+            }
+
+            box.innerHTML = "";
+            matched.forEach(function(c) {
+                const div = document.createElement("div");
+                div.className = "suggest-item";
+                div.onclick = function() { selectCustomer(c); };
+                div.innerHTML = `
+                    <div>
+                        <div class="suggest-name">${c.name} (${c.key})</div>
+                        <div class="suggest-sub">SĐT: ${c.phone || "---"} ${c.isVip ? "• VIP" : ""}</div>
+                    </div>
+                    <div class="suggest-tk">TK: ${formatVnd(c.tk)}</div>
+                `;
+                box.appendChild(div);
+            });
+            box.style.display = "block";
+        }
+
+        function selectCustomer(cust) {
+            selectedCustomer = cust;
+            document.getElementById("custSearch").value = cust.name + " (" + cust.key + ")";
+            document.getElementById("clearCustBtn").style.display = "block";
+            document.getElementById("suggestList").style.display = "none";
+
+            document.getElementById("selName").innerText = cust.name;
+            document.getElementById("selKey").innerText = cust.key;
+            document.getElementById("selPhone").innerText = cust.phone || "---";
+            document.getElementById("selTk").innerText = formatVnd(cust.tk);
+            document.getElementById("selVip").style.display = cust.isVip ? "inline-block" : "none";
+            document.getElementById("selectedCard").style.display = "block";
+            checkBalanceWarning();
+        }
+
+        function clearSelectedCustomer() {
+            selectedCustomer = null;
+            document.getElementById("custSearch").value = "";
+            document.getElementById("clearCustBtn").style.display = "none";
+            document.getElementById("selectedCard").style.display = "none";
+            document.getElementById("suggestList").style.display = "none";
+            checkBalanceWarning();
+        }
+
+        function callJsonp(paramsObj, onSuccess, onError) {
+            if (typeof CONFIG === "undefined" || !CONFIG.SCRIPT_URL) {
+                if (onError) onError("Thiếu CONFIG.SCRIPT_URL");
+                return;
+            }
+            const cbName = "didiOrderCb_" + Date.now() + "_" + Math.floor(Math.random() * 100000);
+            const script = document.createElement("script");
+            let done = false;
+
+            const cleanup = function() {
+                try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+                if (script.parentNode) script.parentNode.removeChild(script);
+            };
+
+            const timer = setTimeout(function() {
+                if (done) return;
+                done = true;
+                cleanup();
+                if (onError) onError("Quá thời gian phản hồi");
+            }, 15000);
+
+            window[cbName] = function(data) {
+                if (done) return;
+                done = true;
+                clearTimeout(timer);
+                cleanup();
+                if (onSuccess) onSuccess(data);
+            };
+
+            const qs = new URLSearchParams(Object.assign({}, paramsObj, {
+                callback: cbName,
+                t: String(Date.now())
+            }));
+            script.src = CONFIG.SCRIPT_URL + "?" + qs.toString();
+            script.onerror = function() {
+                if (done) return;
+                done = true;
+                clearTimeout(timer);
+                cleanup();
+                if (onError) onError("Lỗi kết nối máy chủ");
+            };
+            document.body.appendChild(script);
+        }
+
+        function loadCustomersAndPending() {
+            const pendingEl = document.getElementById("pendingList");
+            pendingEl.innerHTML = '<div class="cart-empty">Đang tải dữ liệu...</div>';
+
+            callJsonp({ action: "get_order_init" }, function(res) {
+                if (res && res.status === "SUCCESS") {
+                    allCustomers = Array.isArray(res.customers) ? res.customers : [];
+                    renderPendingOrders(Array.isArray(res.pending) ? res.pending : []);
+                    if (selectedCustomer) {
+                        const updated = allCustomers.find(function(c) { return c.key === selectedCustomer.key; });
+                        if (updated) selectCustomer(updated);
+                    }
+                } else {
+                    pendingEl.innerHTML = '<div class="cart-empty">Chưa kết nối được dữ liệu đơn chờ</div>';
+                }
+            }, function(errMsg) {
+                pendingEl.innerHTML = '<div class="cart-empty">❌ ' + errMsg + '</div>';
+            });
+        }
+
+        function renderPendingOrders(list) {
+            const pendingEl = document.getElementById("pendingList");
+            document.getElementById("pendingCount").innerText = list.length;
+
+            if (!list.length) {
+                pendingEl.innerHTML = '<div class="cart-empty">Không có đơn nào đang chờ quét</div>';
+                return;
+            }
+
+            pendingEl.innerHTML = "";
+            list.forEach(function(item) {
+                const div = document.createElement("div");
+                div.className = "pending-item";
+                const payLabel = item.payMode === "TIEN_MAT" ? "Tiền mặt" : "Trừ TK";
+                div.innerHTML = `
+                    <div class="pending-main">
+                        <strong>${item.name} (${item.key})</strong> • ${item.totalCups} ly (${formatVnd(item.totalMoney)} - ${payLabel})<br>
+                        <span style="color:#5d4037;">${item.itemsText}</span>
+                    </div>
+                    <button type="button" class="btn-cancel-order" onclick="cancelPendingOrder('${item.orderId || item.key}')">Hủy</button>
+                `;
+                pendingEl.appendChild(div);
+            });
+        }
+
+        function submitPendingOrder() {
+            const msgEl = document.getElementById("statusMsg");
+            const btnSave = document.getElementById("btnSaveOrder");
+            const summary = getCartSummary();
+
+            if (!selectedCustomer) {
+                msgEl.style.color = "#c62828";
+                msgEl.innerText = "❌ Vui lòng chọn khách hàng trước!";
+                return;
+            }
+            if (summary.totalCups <= 0) {
+                msgEl.style.color = "#c62828";
+                msgEl.innerText = "❌ Vui lòng bấm chọn ít nhất 1 ly!";
+                return;
+            }
+
+            btnSave.disabled = true;
+            btnSave.innerText = "⌛ ĐANG LƯU ĐƠN...";
+            msgEl.innerText = "";
+
+            callJsonp({
+                action: "save_pending_order",
+                key: selectedCustomer.key,
+                phone: selectedCustomer.phone || "",
+                name: selectedCustomer.name || "",
+                items: summary.itemsText,
+                cups: String(summary.totalCups),
+                money: String(summary.totalMoney),
+                pay_mode: payMode
+            }, function(res) {
+                btnSave.disabled = false;
+                btnSave.innerText = "LƯU ĐƠN CHỜ QUÉT";
+
+                if (res && res.status === "SUCCESS") {
+                    msgEl.style.color = "#007b16";
+                    msgEl.innerText = "✅ Đã lưu đơn cho " + selectedCustomer.name + "! Mời khách quét thẻ.";
+                    cart = {};
+                    renderMenuButtons();
+                    renderCart();
+                    clearSelectedCustomer();
+                    loadCustomersAndPending();
+                } else {
+                    msgEl.style.color = "#c62828";
+                    msgEl.innerText = "❌ " + ((res && res.message) || "Lưu đơn thất bại!");
+                }
+            }, function(errMsg) {
+                btnSave.disabled = false;
+                btnSave.innerText = "LƯU ĐƠN CHỜ QUÉT";
+                msgEl.style.color = "#c62828";
+                msgEl.innerText = "❌ " + errMsg;
+            });
+        }
+
+        function cancelPendingOrder(orderIdOrKey) {
+            if (!confirm("Hủy đơn chờ quét này?")) return;
+            callJsonp({
+                action: "cancel_pending_order",
+                id: orderIdOrKey,
+                key: orderIdOrKey
+            }, function(res) {
+                if (res && res.status === "SUCCESS") {
+                    loadCustomersAndPending();
+                }
+            });
+        }
+
+        document.getElementById("custSearch").addEventListener("input", function(e) {
+            selectedCustomer = null;
+            document.getElementById("selectedCard").style.display = "none";
+            document.getElementById("clearCustBtn").style.display = e.target.value ? "block" : "none";
+            renderCustomerSuggestions(e.target.value);
+        });
+
+        window.onload = function() {
+            renderMenuButtons();
+            renderCart();
+            loadCustomersAndPending();
+        };
+    </script>
+</body>
+</html>
