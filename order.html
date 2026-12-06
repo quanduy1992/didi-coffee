@@ -728,6 +728,14 @@
                 return;
             }
 
+            const custTk = Number(selectedCustomer.tk) || 0;
+            if (payMode === "TRU_TK" && summary.totalMoney > custTk) {
+                const thieuTien = summary.totalMoney - custTk;
+                msgEl.style.color = "#c62828";
+                msgEl.innerText = "❌ Không đủ tiền TK! (Còn " + formatVnd(custTk) + ", đơn " + formatVnd(summary.totalMoney) + ", thiếu " + formatVnd(thieuTien) + ")";
+                return;
+            }
+
             btnSave.disabled = true;
             btnSave.innerText = "⌛ ĐANG LƯU ĐƠN...";
             msgEl.innerText = "";
