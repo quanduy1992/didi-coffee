@@ -161,6 +161,7 @@
             if (isNaN(num)) return "0 VNĐ";
             return num.toLocaleString("vi-VN") + " VNĐ";
         }
+
         // --- BỔ SUNG: GẮN KEY VÀO NÚT ĐỔI CF KHI KHÁCH ĐANG VIEW BẰNG THẺ ---
         function updateViewRedeemCfLink(resData, fallbackCode) {
             const btnEl = document.getElementById('viewRedeemCfBtn');
@@ -345,9 +346,27 @@
                     const signText = isPlus ? ('+' + delta) : String(delta);
                     const noteText = item.note || item.status || 'Tích điểm';
                     const timeText = item.time || '';
+                    const isNapItem = /nạp|nap/i.test(noteText + " " + (item.status || ""));
+
+                    let rawMoneyNum = 0;
+                    if (item && item.money !== undefined && item.money !== null && item.money !== "") {
+                        rawMoneyNum = Math.abs(Number(String(item.money).replace(/[^\d.-]/g, "")) || 0);
+                    } else if (item && item.moneyText) {
+                        rawMoneyNum = Math.abs(Number(String(item.moneyText).replace(/[^\d.-]/g, "")) || 0);
+                    }
+
+                    const itemMoneyText = isNapItem
+                        ? ("+" + rawMoneyNum.toLocaleString("vi-VN") + " VNĐ")
+                        : ("-" + rawMoneyNum.toLocaleString("vi-VN") + " VNĐ");
+
+                    const moneyColor = isNapItem ? "#007b16" : (rawMoneyNum > 0 ? "#b71c1c" : "#6d4c41");
+
                     li.innerHTML = `
                         <div>
-                            <div class="view-history-note">${noteText}</div>
+                            <div class="view-history-note" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                                <span>${noteText}</span>
+                                <span class="view-history-money" style="font-size:12px;font-weight:700;color:${moneyColor};">${itemMoneyText}</span>
+                            </div>
                             <div class="view-history-time">${timeText}</div>
                         </div>
                         <div class="view-history-delta ${isPlus ? '' : 'minus'}">${signText} đ</div>
@@ -900,7 +919,10 @@
                         const timeNow = new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
                         li.innerHTML = `
                             <div>
-                                <div class="view-history-note">Đổi ${soLy} ly (Khách tự đổi)</div>
+                                <div class="view-history-note" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                                    <span>Đổi ${soLy} ly (Khách tự đổi)</span>
+                                    <span class="view-history-money" style="font-size:12px;font-weight:700;color:#6d4c41;">-0 VNĐ</span>
+                                </div>
                                 <div class="view-history-time">${timeNow}</div>
                             </div>
                             <div class="view-history-delta minus">-${deducted} đ</div>
@@ -1044,7 +1066,10 @@
                         const timeNow = new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
                         li.innerHTML = `
                             <div>
-                                <div class="view-history-note">Đổi Hộp quà tết (-${deducted} điểm)</div>
+                                <div class="view-history-note" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                                    <span>Đổi Hộp quà tết (-${deducted} điểm)</span>
+                                    <span class="view-history-money" style="font-size:12px;font-weight:700;color:#6d4c41;">-0 VNĐ</span>
+                                </div>
                                 <div class="view-history-time">${timeNow}</div>
                             </div>
                             <div class="view-history-delta minus">-${deducted} đ</div>
