@@ -331,6 +331,23 @@
             font-size: 13px;
             line-height: 1.4;
         }
+        .pending-actions {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-shrink: 0;
+        }
+        .btn-checkin-order {
+            background: #e8f5e9;
+            color: #1b5e20;
+            border: 1px solid #81c784;
+            border-radius: 8px;
+            padding: 6px 9px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+        }
         .btn-cancel-order {
             background: #ffebee;
             color: #c62828;
@@ -702,6 +719,25 @@
             });
         }
 
+        function getCheckinUrl(item) {
+            const baseUrl = (typeof CONFIG !== "undefined" && CONFIG && CONFIG.CHECKIN_URL)
+                ? CONFIG.CHECKIN_URL
+                : "index.html";
+            const sep = baseUrl.includes("?") ? "&" : "?";
+            return baseUrl + sep + "key=" + encodeURIComponent(item.key || "");
+        }
+
+        function checkinPendingOrder(item) {
+            const msgEl = document.getElementById("statusMsg");
+            if (!item || !item.key) {
+                msgEl.style.color = "#c62828";
+                msgEl.innerText = "❌ Đơn này chưa có mã khách (key)!";
+                return;
+            }
+            const url = getCheckinUrl(item);
+            window.open(url, "_blank");
+        }
+
         function renderPendingOrders(list) {
             const pendingEl = document.getElementById("pendingList");
             document.getElementById("pendingCount").innerText = list.length;
@@ -716,13 +752,35 @@
                 const div = document.createElement("div");
                 div.className = "pending-item";
                 const payLabel = item.payMode === "TIEN_MAT" ? "Tiền mặt" : "Trừ TK";
-                div.innerHTML = `
-                    <div class="pending-main">
-                        <strong>${item.name} (${item.key})</strong> • ${item.totalCups} ly (${formatVnd(item.totalMoney)} - ${payLabel})<br>
-                        <span style="color:#5d4037;">${item.itemsText}</span>
-                    </div>
-                    <button type="button" class="btn-cancel-order" onclick="cancelPendingOrder('${item.orderId || item.key}')">Hủy</button>
+                const orderIdVal = item.orderId || item.key || "";
+
+                const mainDiv = document.createElement("div");
+                mainDiv.className = "pending-main";
+                mainDiv.innerHTML = `
+                    <strong>${item.name} (${item.key})</strong> • ${item.totalCups} ly (${formatVnd(item.totalMoney)} - ${payLabel})<br>
+                    <span style="color:#5d4037;">${item.itemsText}</span>
                 `;
+
+                const actionsDiv = document.createElement("div");
+                actionsDiv.className = "pending-actions";
+
+                const btnCheckin = document.createElement("button");
+                btnCheckin.type = "button";
+                btnCheckin.className = "btn-checkin-order";
+                btnCheckin.innerText = "Tích điểm";
+                btnCheckin.onclick = function() { checkinPendingOrder(item); };
+
+                const btnCancel = document.createElement("button");
+                btnCancel.type = "button";
+                btnCancel.className = "btn-cancel-order";
+                btnCancel.innerText = "Hủy";
+                btnCancel.onclick = function() { cancelPendingOrder(orderIdVal); };
+
+                actionsDiv.appendChild(btnCheckin);
+                actionsDiv.appendChild(btnCancel);
+
+                div.appendChild(mainDiv);
+                div.appendChild(actionsDiv);
                 pendingEl.appendChild(div);
             });
         }
