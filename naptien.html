@@ -4,13 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Nạp Tiền Thẻ Thành Viên - Di Di Coffee</title>
-    <!-- Thư viện quét mã QR bằng camera -->
-    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
     <style>
         * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
         body {
             margin: 0;
-            padding: 12px 12px 32px;
+            padding: 12px;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             background: #f5efe6;
             color: #3e2723;
@@ -19,7 +17,6 @@
             max-width: 520px;
             margin: 0 auto;
         }
-        /* Header đồng bộ với trang Lên Đơn Nhanh */
         .header {
             background: linear-gradient(135deg, #5d4037, #3e2723);
             color: #fff;
@@ -33,17 +30,23 @@
         }
         .header h1 {
             margin: 0;
-            font-size: 16px;
+            font-size: 17px;
             letter-spacing: 0.3px;
-            line-height: 1.3;
         }
         .header-actions {
             display: flex;
-            gap: 6px;
             align-items: center;
-            flex-shrink: 0;
+            gap: 6px;
         }
-        .btn-reload, .btn-setting {
+        .conn-badge {
+            font-size: 11px;
+            font-weight: 700;
+            background: rgba(255,255,255,0.16);
+            padding: 4px 8px;
+            border-radius: 999px;
+            white-space: nowrap;
+        }
+        .btn-reload {
             background: rgba(255,255,255,0.18);
             color: #fff;
             border: 1px solid rgba(255,255,255,0.35);
@@ -52,9 +55,7 @@
             font-size: 12px;
             font-weight: 600;
             cursor: pointer;
-        }
-        .btn-reload:active, .btn-setting:active {
-            background: rgba(255,255,255,0.3);
+            white-space: nowrap;
         }
         .box {
             background: #fff;
@@ -63,28 +64,15 @@
             margin-bottom: 10px;
             box-shadow: 0 2px 8px rgba(62, 39, 35, 0.08);
         }
-        .box-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 8px;
-        }
         .box-title {
             font-size: 13px;
             font-weight: 700;
             color: #5d4037;
-            margin: 0;
+            margin-bottom: 8px;
             text-transform: uppercase;
-        }
-        /* Tìm kiếm khách hàng & Nút quét QR */
-        .search-flex {
-            display: flex;
-            gap: 8px;
-            align-items: stretch;
         }
         .search-row {
             position: relative;
-            flex: 1;
         }
         .search-input {
             width: 100%;
@@ -115,57 +103,9 @@
             cursor: pointer;
             display: none;
         }
-        .btn-qr-scan {
-            background: #5d4037;
-            color: #fff;
-            border: none;
-            border-radius: 10px;
-            padding: 0 12px;
-            font-size: 13px;
-            font-weight: 700;
-            cursor: pointer;
-            white-space: nowrap;
-            display: flex;
-            align-items: center;
-            gap: 4px;
-        }
-        .btn-qr-scan:active {
-            background: #3e2723;
-        }
-        /* Camera QR */
-        .qr-box {
-            margin-top: 8px;
-            background: #2b1b17;
-            padding: 10px;
-            border-radius: 10px;
-            display: none;
-        }
-        .qr-box-top {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            color: #fff;
-            font-size: 12px;
-            margin-bottom: 6px;
-        }
-        .btn-close-qr {
-            background: #c62828;
-            color: #fff;
-            border: none;
-            border-radius: 6px;
-            padding: 4px 9px;
-            font-size: 11px;
-            font-weight: 700;
-            cursor: pointer;
-        }
-        #qr-reader video {
-            border-radius: 8px;
-            object-fit: cover;
-        }
-        /* Danh sách gợi ý xổ xuống giống hệt trang Lên Đơn Nhanh */
         .suggest-list {
             margin-top: 6px;
-            max-height: 210px;
+            max-height: 190px;
             overflow-y: auto;
             border: 1px solid #e0d6cc;
             border-radius: 10px;
@@ -183,8 +123,8 @@
         }
         .suggest-item:last-child { border-bottom: none; }
         .suggest-item:active { background: #f3e5d8; }
-        .suggest-name { font-weight: 700; font-size: 14px; color: #3e2723; }
-        .suggest-sub { font-size: 12px; color: #795548; margin-top: 2px; }
+        .suggest-name { font-weight: 700; font-size: 14px; }
+        .suggest-sub { font-size: 12px; color: #795548; }
         .suggest-tk {
             font-weight: 800;
             font-size: 13px;
@@ -194,7 +134,6 @@
             border-radius: 6px;
             white-space: nowrap;
         }
-        /* Thẻ khách hàng đã chọn */
         .selected-card {
             margin-top: 8px;
             background: #fdf8f2;
@@ -220,182 +159,77 @@
             margin-left: 6px;
         }
         .selected-meta {
-            margin-top: 5px;
+            margin-top: 4px;
             font-size: 13px;
             color: #5d4037;
             display: flex;
             justify-content: space-between;
-            flex-wrap: wrap;
-            gap: 4px;
+            gap: 8px;
         }
-        /* Mệnh giá nạp nhanh */
-        .amount-grid {
+        .preset-grid {
             display: grid;
             grid-template-columns: repeat(3, 1fr);
             gap: 8px;
-            margin-bottom: 10px;
         }
-        .amt-btn {
+        .preset-btn {
             background: #fff8f0;
             border: 2px solid #d7ccc8;
             border-radius: 10px;
-            padding: 12px 6px;
-            font-size: 15px;
+            padding: 11px 6px;
+            font-size: 14px;
             font-weight: 800;
             color: #3e2723;
             cursor: pointer;
-            transition: transform 0.06s, border-color 0.12s;
+            transition: transform 0.06s, border-color 0.12s, background 0.12s;
         }
-        .amt-btn:active {
+        .preset-btn:active {
             transform: scale(0.97);
-            background: #f3e5d8;
         }
-        .amt-btn.active {
+        .preset-btn.active {
             border-color: #2e7d32;
             background: #e8f5e9;
             color: #1b5e20;
         }
-        .amt-btn.dashed {
-            border-style: dashed;
-            font-size: 13px;
-            font-weight: 700;
-            color: #6d4c41;
-            background: #fff;
-        }
-        .input-group {
-            margin-bottom: 10px;
-        }
-        .input-label {
-            display: block;
-            font-size: 12px;
-            font-weight: 700;
-            color: #5d4037;
-            margin-bottom: 4px;
-        }
-        .money-input-wrap {
-            position: relative;
-        }
         .money-input {
             width: 100%;
-            padding: 11px 48px 11px 12px;
-            font-size: 18px;
+            margin-top: 8px;
+            padding: 11px 12px;
+            font-size: 16px;
             font-weight: 800;
+            color: #1b5e20;
             border: 2px solid #d7ccc8;
             border-radius: 10px;
             outline: none;
-            color: #3e2723;
-            background: #faf6f2;
+            background: #fff;
         }
         .money-input:focus {
-            border-color: #6d4c41;
-            background: #fff;
+            border-color: #2e7d32;
         }
-        .money-unit {
-            position: absolute;
-            right: 12px;
-            top: 50%;
-            transform: translateY(-50%);
-            font-size: 13px;
-            font-weight: 800;
-            color: #795548;
-        }
-        /* Khuyến mãi cộng thêm */
-        .promo-grid {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 6px;
-        }
-        .promo-btn {
-            padding: 9px 4px;
-            border-radius: 8px;
-            border: 1.5px solid #d7ccc8;
-            background: #fff;
-            font-size: 12px;
-            font-weight: 700;
-            color: #5d4037;
-            cursor: pointer;
-        }
-        .promo-btn.active {
-            border-color: #5d4037;
-            background: #5d4037;
-            color: #fff;
-        }
-        .custom-promo-wrap {
-            margin-top: 8px;
-            display: none;
-        }
-        /* Khung tóm tắt số tiền */
-        .summary-box {
-            margin-top: 10px;
-            background: #fdf8f2;
-            border: 1.5px dashed #bcaaa4;
-            border-radius: 10px;
-            padding: 10px 12px;
-            font-size: 13px;
-        }
-        .sum-row {
+        .summary-line {
             display: flex;
             justify-content: space-between;
-            margin-bottom: 5px;
-            color: #5d4037;
+            align-items: center;
+            padding: 6px 0;
+            font-size: 14px;
+            font-weight: 600;
         }
-        .sum-row.bonus {
-            color: #007b16;
-            font-weight: 700;
-        }
-        .sum-row.total {
+        .summary-total {
             margin-top: 6px;
-            padding-top: 6px;
-            border-top: 1px solid #e0d6cc;
+            padding-top: 8px;
+            border-top: 1px dashed #d7ccc8;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
             font-size: 15px;
             font-weight: 800;
-            color: #3e2723;
         }
-        .sum-row.after-bal {
-            margin-top: 4px;
-            margin-bottom: 0;
-            font-size: 13px;
-            font-weight: 700;
-            color: #1565c0;
+        .summary-money {
+            font-size: 18px;
+            color: #2e7d32;
         }
-        /* Phương thức thanh toán */
-        .pay-modes {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 8px;
-        }
-        .pay-btn {
-            padding: 11px 8px;
-            border-radius: 10px;
-            border: 2px solid #d7ccc8;
-            background: #fff;
-            font-size: 13px;
-            font-weight: 700;
-            color: #5d4037;
-            cursor: pointer;
-        }
-        .pay-btn.active {
-            border-color: #1565c0;
-            background: #e3f2fd;
-            color: #0d47a1;
-        }
-        .btn-vietqr {
-            width: 100%;
-            margin-top: 8px;
-            padding: 10px;
-            border-radius: 10px;
-            border: 1.5px solid #1565c0;
-            background: #1565c0;
-            color: #fff;
-            font-size: 13px;
-            font-weight: 700;
-            cursor: pointer;
-            display: none;
-        }
-        /* Nút xác nhận nạp tiền */
         .btn-save {
             width: 100%;
-            margin-top: 12px;
+            margin-top: 10px;
             padding: 14px;
             border: none;
             border-radius: 12px;
@@ -406,43 +240,46 @@
             cursor: pointer;
             box-shadow: 0 3px 10px rgba(46, 125, 50, 0.3);
         }
-        .btn-save:active {
-            transform: scale(0.98);
-        }
         .btn-save:disabled {
             background: #9e9e9e;
             box-shadow: none;
             cursor: not-allowed;
         }
         .status-msg {
-            margin-top: 8px;
+            margin-top: 10px;
+            padding: 10px 12px;
+            border-radius: 10px;
             text-align: center;
             font-size: 13px;
             font-weight: 700;
+            line-height: 1.45;
+            display: none;
         }
-        /* Thống kê & Lịch sử trong ngày */
-        .stats-bar {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 6px;
-            background: #faf6f2;
-            border: 1px solid #e0d6cc;
-            border-radius: 10px;
-            padding: 8px;
-            margin-bottom: 8px;
-            text-align: center;
-        }
-        .stat-label {
-            font-size: 11px;
-            color: #795548;
+        .status-msg.ok {
             display: block;
+            background: #e8f5e9;
+            color: #1b5e20;
+            border: 1px solid #a5d6a7;
         }
-        .stat-val {
+        .status-msg.err {
+            display: block;
+            background: #ffebee;
+            color: #b71c1c;
+            border: 1px solid #ef9a9a;
+        }
+        .status-msg.wait {
+            display: block;
+            background: #fff8e1;
+            color: #6d4c41;
+            border: 1px solid #ffe082;
+        }
+        .empty-msg {
+            text-align: center;
+            color: #8d6e63;
             font-size: 13px;
-            font-weight: 800;
-            color: #3e2723;
+            padding: 10px 0;
         }
-        .history-item {
+        .log-item {
             border: 1px solid #e0d6cc;
             border-radius: 10px;
             padding: 9px 11px;
@@ -452,386 +289,93 @@
             justify-content: space-between;
             align-items: center;
             gap: 8px;
-        }
-        .history-item:last-child { margin-bottom: 0; }
-        .hist-main {
             font-size: 13px;
-            line-height: 1.4;
         }
-        .hist-money {
-            text-align: right;
+        .log-item:last-child { margin-bottom: 0; }
+        .log-amt {
             font-weight: 800;
-            font-size: 14px;
-            color: #007b16;
+            color: #2e7d32;
             white-space: nowrap;
-        }
-        .hist-sub-money {
-            font-size: 11px;
-            font-weight: 600;
-            color: #795548;
-            display: block;
-        }
-        .empty-text {
-            text-align: center;
-            color: #8d6e63;
-            font-size: 13px;
-            padding: 10px 0;
-        }
-        /* Modal chung (Phiếu xác nhận, VietQR, Cài đặt) */
-        .modal-overlay {
-            position: fixed;
-            inset: 0;
-            background: rgba(38, 22, 16, 0.72);
-            display: none;
-            align-items: center;
-            justify-content: center;
-            padding: 14px;
-            z-index: 999;
-        }
-        .modal-card {
-            background: #fff;
-            width: 100%;
-            max-width: 390px;
-            border-radius: 14px;
-            overflow: hidden;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
-        }
-        .modal-head {
-            background: #3e2723;
-            color: #fff;
-            padding: 12px 14px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            font-weight: 800;
-            font-size: 15px;
-        }
-        .modal-head.success {
-            background: #2e7d32;
-        }
-        .modal-head.blue {
-            background: #1565c0;
-        }
-        .modal-close {
-            background: none;
-            border: none;
-            color: #fff;
-            font-size: 20px;
-            font-weight: bold;
-            cursor: pointer;
-            padding: 0 4px;
-        }
-        .modal-body {
-            padding: 14px;
-            font-size: 13px;
-            line-height: 1.5;
-        }
-        .receipt-row {
-            display: flex;
-            justify-content: space-between;
-            padding: 5px 0;
-            border-bottom: 1px dashed #e0d6cc;
-        }
-        .receipt-row:last-child { border-bottom: none; }
-        .qr-img-wrap {
-            text-align: center;
-            background: #f5f9ff;
-            border: 1px solid #bbdefb;
-            border-radius: 10px;
-            padding: 10px;
-            margin-bottom: 10px;
-        }
-        .qr-img-wrap img {
-            width: 210px;
-            height: 210px;
-            object-fit: contain;
-        }
-        .setting-input {
-            width: 100%;
-            padding: 9px 10px;
-            border: 1.5px solid #d7ccc8;
-            border-radius: 8px;
-            font-size: 13px;
-            margin-top: 3px;
-            margin-bottom: 10px;
-            font-family: inherit;
         }
     </style>
 </head>
 <body>
     <div class="wrap">
-        <!-- HEADER -->
         <div class="header">
-            <h1 id="pageHeaderTitle">💳 NẠP TIỀN THẺ THÀNH VIÊN</h1>
+            <h1 id="pageHeaderTitle">💳 NẠP TIỀN THẺ - DI DI COFFEE</h1>
             <div class="header-actions">
-                <button type="button" class="btn-reload" onclick="loadCustomersAndHistory()">↻ Tải lại</button>
-                <button type="button" class="btn-setting" onclick="openSettingsModal()" title="Cài đặt VietQR">⚙️</button>
+                <span id="connStatus" class="conn-badge">Đang tải...</span>
+                <button type="button" class="btn-reload" onclick="loadCustomersAndPending()">↻ Tải lại</button>
             </div>
         </div>
 
         <!-- 1. CHỌN KHÁCH HÀNG -->
         <div class="box">
-            <div class="box-header">
-                <div class="box-title">1. Chọn khách hàng</div>
-                <span id="connStatusText" style="font-size:11px;font-weight:700;color:#795548;">Đang kết nối...</span>
+            <div class="box-title">1. Chọn khách hàng</div>
+            <div class="search-row">
+                <input type="text" id="custSearch" class="search-input" placeholder="Gõ tên, 3 số cuối SĐT hoặc mã DI-..." autocomplete="off">
+                <button type="button" id="clearCustBtn" class="clear-cust" onclick="clearSelectedCustomer()">×</button>
             </div>
-            
-            <div class="search-flex">
-                <div class="search-row">
-                    <input type="text" id="custSearch" class="search-input" placeholder="Gõ tên, 3 số cuối SĐT hoặc mã DI-..." autocomplete="off">
-                    <button type="button" id="clearCustBtn" class="clear-cust" onclick="clearSelectedCustomer()">×</button>
-                </div>
-                <button type="button" class="btn-qr-scan" onclick="toggleQrScanner()">📷 Quét QR</button>
-            </div>
-
-            <!-- Khung Camera Quét QR -->
-            <div id="qrBox" class="qr-box">
-                <div class="qr-box-top">
-                    <span>Đưa mã QR thẻ khách vào khung</span>
-                    <button type="button" class="btn-close-qr" onclick="stopQrScanner()">Đóng</button>
-                </div>
-                <div id="qr-reader"></div>
-            </div>
-
-            <!-- Danh sách gợi ý xổ xuống giống hệt trang Lên Đơn Nhanh -->
             <div id="suggestList" class="suggest-list"></div>
 
-            <!-- Thẻ khách hàng đã chọn -->
             <div id="selectedCard" class="selected-card">
                 <div class="selected-top">
                     <span><span id="selName">---</span><span id="selVip" class="vip-tag" style="display:none;">VIP</span></span>
                     <span id="selKey" style="color:#6d4c41;font-size:13px;">---</span>
                 </div>
                 <div class="selected-meta">
-                    <span>SĐT: <strong id="selPhone">---</strong> • <strong id="selPts">0</strong> điểm</span>
+                    <span>SĐT: <strong id="selPhone">---</strong></span>
                     <span>Số dư TK: <strong id="selTk" style="color:#007b16;">0đ</strong></span>
                 </div>
             </div>
         </div>
 
-        <!-- 2. CHỌN SỐ TIỀN NẠP & KHUYẾN MÃI -->
+        <!-- 2. CHỌN SỐ TIỀN NẠP -->
         <div class="box">
-            <div class="box-title">2. Chọn số tiền nạp</div>
-            <div class="amount-grid">
-                <button type="button" class="amt-btn" data-val="50000" onclick="selectAmount(50000)">50.000đ</button>
-                <button type="button" class="amt-btn" data-val="100000" onclick="selectAmount(100000)">100.000đ</button>
-                <button type="button" class="amt-btn" data-val="200000" onclick="selectAmount(200000)">200.000đ</button>
-                <button type="button" class="amt-btn" data-val="300000" onclick="selectAmount(300000)">300.000đ</button>
-                <button type="button" class="amt-btn" data-val="500000" onclick="selectAmount(500000)">500.000đ</button>
-                <button type="button" class="amt-btn dashed" onclick="focusCustomAmount()">Số khác...</button>
+            <div class="box-title">2. Chọn hoặc nhập số tiền nạp</div>
+            <div class="preset-grid" id="presetGrid">
+                <button type="button" class="preset-btn" data-amt="20000" onclick="setAmount(20000)">20.000đ</button>
+                <button type="button" class="preset-btn" data-amt="50000" onclick="setAmount(50000)">50.000đ</button>
+                <button type="button" class="preset-btn" data-amt="100000" onclick="setAmount(100000)">100.000đ</button>
+                <button type="button" class="preset-btn" data-amt="200000" onclick="setAmount(200000)">200.000đ</button>
+                <button type="button" class="preset-btn" data-amt="300000" onclick="setAmount(300000)">300.000đ</button>
+                <button type="button" class="preset-btn" data-amt="500000" onclick="setAmount(500000)">500.000đ</button>
             </div>
-
-            <div class="input-group">
-                <label class="input-label" for="customAmountInput">Số tiền khách đưa (VNĐ)</label>
-                <div class="money-input-wrap">
-                    <input type="text" inputmode="numeric" id="customAmountInput" class="money-input" placeholder="0" oninput="handleCustomAmountInput(this)">
-                    <span class="money-unit">VNĐ</span>
-                </div>
-            </div>
-
-            <!-- Khuyến mãi tặng thêm -->
-            <div class="input-group" style="margin-bottom:0;">
-                <label class="input-label">Khuyến mãi cộng thêm vào thẻ</label>
-                <div class="promo-grid">
-                    <button type="button" class="promo-btn active" data-promo="0" onclick="selectPromo('percent', 0)">0%</button>
-                    <button type="button" class="promo-btn" data-promo="5" onclick="selectPromo('percent', 5)">+5%</button>
-                    <button type="button" class="promo-btn" data-promo="10" onclick="selectPromo('percent', 10)">+10%</button>
-                    <button type="button" class="promo-btn" data-promo="fixed" onclick="selectPromo('fixed', 0)">Nhập tiền</button>
-                </div>
-                <div id="customPromoWrap" class="custom-promo-wrap">
-                    <div class="money-input-wrap">
-                        <input type="text" inputmode="numeric" id="customPromoInput" class="money-input" style="font-size:15px;padding:9px 48px 9px 10px;" placeholder="Nhập số tiền tặng thêm..." oninput="handleCustomPromoInput(this)">
-                        <span class="money-unit">VNĐ</span>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Tóm tắt tính tiền -->
-            <div class="summary-box">
-                <div class="sum-row">
-                    <span>Tiền khách đưa:</span>
-                    <strong id="sumCash">0đ</strong>
-                </div>
-                <div class="sum-row bonus">
-                    <span>Khuyến mãi tặng thêm:</span>
-                    <span id="sumBonus">+0đ</span>
-                </div>
-                <div class="sum-row total">
-                    <span>TỔNG CỘNG VÀO THẺ:</span>
-                    <span id="sumTotal" style="color:#007b16;">0đ</span>
-                </div>
-                <div class="sum-row after-bal" id="afterBalRow" style="display:none;">
-                    <span>Số dư mới sau khi nạp:</span>
-                    <span id="sumAfterBal">0đ</span>
-                </div>
-            </div>
+            <input type="text" id="amountInput" class="money-input" placeholder="Hoặc nhập số tiền khác (VD: 100000)" inputmode="numeric" autocomplete="off">
         </div>
 
-        <!-- 3. PHƯƠNG THỨC THANH TOÁN & XÁC NHẬN -->
+        <!-- 3. XÁC NHẬN & PHẢN HỒI -->
         <div class="box">
-            <div class="box-title">3. Phương thức thanh toán</div>
-            <div class="pay-modes">
-                <button type="button" class="pay-btn active" id="payCashBtn" onclick="setPayMode('TIEN_MAT')">💵 Tiền mặt</button>
-                <button type="button" class="pay-btn" id="payBankBtn" onclick="setPayMode('CHUYEN_KHOAN')">🏦 Chuyển khoản</button>
+            <div class="box-title">3. Xác nhận nạp tiền</div>
+            <div class="summary-line">
+                <span>Số dư hiện tại:</span>
+                <strong id="sumOldTk">0đ</strong>
             </div>
-            <button type="button" id="btnVietQr" class="btn-vietqr" onclick="openVietQrModal()">📱 Hiện mã VietQR thu tiền khách</button>
+            <div class="summary-total">
+                <span>Tiền cộng vào thẻ:</span>
+                <span class="summary-money" id="sumAddMoney">0đ</span>
+            </div>
 
-            <button type="button" id="btnSaveTopup" class="btn-save" onclick="submitTopUp()">XÁC NHẬN NẠP TIỀN</button>
+            <button type="button" id="btnTopup" class="btn-save" onclick="submitTopup()">XÁC NHẬN NẠP TIỀN</button>
             <div id="statusMsg" class="status-msg"></div>
         </div>
 
-        <!-- 4. LỊCH SỬ NẠP TIỀN TRONG NGÀY -->
+        <!-- 4. LỊCH SỬ NẠP TRONG PHIÊN -->
         <div class="box">
-            <div class="box-header">
-                <div class="box-title">Lịch sử nạp hôm nay (<span id="todayCount">0</span>)</div>
-                <span id="todayDateLabel" style="font-size:12px;color:#795548;font-weight:600;"></span>
-            </div>
-
-            <div class="stats-bar">
-                <div>
-                    <span class="stat-label">Tiền mặt</span>
-                    <span class="stat-val" id="statCash" style="color:#007b16;">0đ</span>
-                </div>
-                <div style="border-left:1px solid #e0d6cc;border-right:1px solid #e0d6cc;">
-                    <span class="stat-label">Chuyển khoản</span>
-                    <span class="stat-val" id="statBank" style="color:#1565c0;">0đ</span>
-                </div>
-                <div>
-                    <span class="stat-label">Tổng thực thu</span>
-                    <span class="stat-val" id="statTotal">0đ</span>
-                </div>
-            </div>
-
-            <div id="historyList">
-                <div class="empty-text">Chưa có giao dịch nạp tiền nào hôm nay</div>
+            <div class="box-title">Đã nạp phiên này (<span id="sessionCount">0</span>)</div>
+            <div id="sessionLogList">
+                <div class="empty-msg">Chưa có giao dịch nạp tiền nào</div>
             </div>
         </div>
     </div>
 
-    <!-- MODAL 1: PHIẾU XÁC NHẬN NẠP TIỀN THÀNH CÔNG -->
-    <div id="receiptModal" class="modal-overlay">
-        <div class="modal-card">
-            <div class="modal-head success">
-                <span>✅ NẠP TIỀN THÀNH CÔNG</span>
-                <button type="button" class="modal-close" onclick="closeModal('receiptModal')">×</button>
-            </div>
-            <div class="modal-body">
-                <div style="text-align:center;padding:6px 0 12px;border-bottom:1px dashed #d7ccc8;margin-bottom:8px;">
-                    <div style="font-size:12px;color:#795548;">Tổng tiền cộng vào thẻ</div>
-                    <div id="recTotalAdded" style="font-size:24px;font-weight:800;color:#007b16;">+0đ</div>
-                </div>
-                <div class="receipt-row">
-                    <span style="color:#795548;">Khách hàng:</span>
-                    <strong id="recName">---</strong>
-                </div>
-                <div class="receipt-row">
-                    <span style="color:#795548;">Mã thẻ / SĐT:</span>
-                    <strong id="recKeyPhone">---</strong>
-                </div>
-                <div class="receipt-row">
-                    <span style="color:#795548;">Tiền khách nạp:</span>
-                    <strong id="recCash">0đ</strong>
-                </div>
-                <div class="receipt-row">
-                    <span style="color:#795548;">Khuyến mãi tặng:</span>
-                    <strong id="recBonus" style="color:#007b16;">+0đ</strong>
-                </div>
-                <div class="receipt-row">
-                    <span style="color:#795548;">Hình thức:</span>
-                    <strong id="recPayMode">Tiền mặt</strong>
-                </div>
-                <div class="receipt-row">
-                    <span style="color:#795548;">Số dư mới trong thẻ:</span>
-                    <strong id="recNewBalance" style="color:#1565c0;font-size:15px;">0đ</strong>
-                </div>
-                <div class="receipt-row">
-                    <span style="color:#795548;">Thời gian:</span>
-                    <span id="recTime">---</span>
-                </div>
-                <button type="button" class="btn-save" style="margin-top:12px;" onclick="closeModal('receiptModal')">HOÀN TẤT</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- MODAL 2: HIỂN THỊ MÃ VIETQR THU TIỀN -->
-    <div id="vietQrModal" class="modal-overlay">
-        <div class="modal-card">
-            <div class="modal-head blue">
-                <span>📱 QUÉT MÃ VIETQR THU TIỀN</span>
-                <button type="button" class="modal-close" onclick="closeModal('vietQrModal')">×</button>
-            </div>
-            <div class="modal-body">
-                <div class="qr-img-wrap">
-                    <img id="vietQrImg" src="" alt="Mã VietQR" onerror="this.src='https://placehold.co/220x220/E3F2FD/1565C0?text=Chua+cai+so+TK'">
-                </div>
-                <div class="receipt-row">
-                    <span style="color:#795548;">Số tiền chuyển:</span>
-                    <strong id="qrAmountText" style="color:#b71c1c;font-size:15px;">0đ</strong>
-                </div>
-                <div class="receipt-row">
-                    <span style="color:#795548;">Nội dung CK:</span>
-                    <strong id="qrMemoText">NAP THE</strong>
-                </div>
-                <div class="receipt-row">
-                    <span style="color:#795548;">Tài khoản nhận:</span>
-                    <strong id="qrBankInfo">---</strong>
-                </div>
-                <button type="button" class="btn-save" style="background:#1565c0;margin-top:12px;" onclick="closeModal('vietQrModal')">ĐÃ NHẬN CHUYỂN KHOẢN</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- MODAL 3: CÀI ĐẶT TÀI KHOẢN VIETQR -->
-    <div id="settingsModal" class="modal-overlay">
-        <div class="modal-card">
-            <div class="modal-head">
-                <span>⚙️ CÀI ĐẶT TÀI KHOẢN VIETQR</span>
-                <button type="button" class="modal-close" onclick="closeModal('settingsModal')">×</button>
-            </div>
-            <div class="modal-body">
-                <label class="input-label">Ngân hàng nhận tiền</label>
-                <select id="setBankId" class="setting-input">
-                    <option value="MB">MB Bank</option>
-                    <option value="VCB">Vietcombank</option>
-                    <option value="TCB">Techcombank</option>
-                    <option value="ACB">ACB</option>
-                    <option value="BIDV">BIDV</option>
-                    <option value="ICB">VietinBank</option>
-                    <option value="VPB">VPBank</option>
-                    <option value="TPB">TPBank</option>
-                    <option value="STB">Sacombank</option>
-                </select>
-
-                <label class="input-label">Số tài khoản</label>
-                <input type="text" id="setBankAcc" class="setting-input" placeholder="Nhập số tài khoản ngân hàng...">
-
-                <label class="input-label">Tên chủ tài khoản (Không dấu)</label>
-                <input type="text" id="setBankName" class="setting-input" placeholder="VD: DI DI COFFEE" style="text-transform:uppercase;">
-
-                <button type="button" class="btn-save" onclick="saveBankSettings()">LƯU CÀI ĐẶT</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- Nạp tệp config.js giống trang Lên Đơn Nhanh -->
     <script src="config.js"></script>
     <script>
         let allCustomers = [];
         let selectedCustomer = null;
         let topupAmount = 0;
-        let promoType = "percent"; // "percent" | "fixed"
-        let promoValue = 0;
-        let payMode = "TIEN_MAT"; // "TIEN_MAT" | "CHUYEN_KHOAN"
-        let todayHistory = [];
-        let html5QrcodeScanner = null;
+        let sessionLogs = [];
 
-        let bankSettings = {
-            bankId: "MB",
-            bankAcc: "",
-            bankName: "DI DI COFFEE"
-        };
-
-        // ================= TIỆN ÍCH ĐỊNH DẠNG =================
         function formatVnd(num) {
             return (Number(num) || 0).toLocaleString("vi-VN") + "đ";
         }
@@ -841,14 +385,37 @@
             return Math.round(val * 100) / 100;
         }
 
-        function parseRawNumber(str) {
-            return parseInt(String(str || "").replace(/\D/g, ""), 10) || 0;
+        function setStatus(type, text) {
+            const el = document.getElementById("statusMsg");
+            if (!text) {
+                el.className = "status-msg";
+                el.innerHTML = "";
+                return;
+            }
+            el.className = "status-msg " + type;
+            el.innerHTML = text;
         }
 
-        function formatInputNumber(inputEl) {
-            const raw = parseRawNumber(inputEl.value);
-            inputEl.value = raw > 0 ? raw.toLocaleString("vi-VN") : "";
-            return raw;
+        function syncPresetButtons(amt) {
+            document.querySelectorAll(".preset-btn").forEach(function(btn) {
+                const btnAmt = Number(btn.getAttribute("data-amt")) || 0;
+                btn.classList.toggle("active", amt > 0 && btnAmt === amt);
+            });
+        }
+
+        function setAmount(amt) {
+            const cleanAmt = Math.max(0, Math.floor(Number(amt) || 0));
+            topupAmount = cleanAmt;
+            const inputEl = document.getElementById("amountInput");
+            inputEl.value = cleanAmt > 0 ? cleanAmt.toLocaleString("vi-VN") : "";
+            syncPresetButtons(cleanAmt);
+            renderSummary();
+        }
+
+        function renderSummary() {
+            const oldTk = selectedCustomer ? (Number(selectedCustomer.tk) || 0) : 0;
+            document.getElementById("sumOldTk").innerText = formatVnd(oldTk);
+            document.getElementById("sumAddMoney").innerText = formatVnd(topupAmount);
         }
 
         function removeAccents(str) {
@@ -860,89 +427,6 @@
                 .toLowerCase();
         }
 
-        function getTodayKey() {
-            const now = new Date();
-            const yyyy = now.getFullYear();
-            const mm = String(now.getMonth() + 1).padStart(2, "0");
-            const dd = String(now.getDate()).padStart(2, "0");
-            return `${yyyy}-${mm}-${dd}`;
-        }
-
-        // ================= KẾT NỐI JSONP VỚI SERVER =================
-        function callJsonp(paramsObj, onSuccess, onError) {
-            if (typeof CONFIG === "undefined" || !CONFIG.SCRIPT_URL) {
-                if (onError) onError("Thiếu CONFIG.SCRIPT_URL trong config.js");
-                return;
-            }
-            const cbName = "didiTopupCb_" + Date.now() + "_" + Math.floor(Math.random() * 100000);
-            const script = document.createElement("script");
-            let done = false;
-
-            const cleanup = function() {
-                try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
-                if (script.parentNode) script.parentNode.removeChild(script);
-            };
-
-            const timer = setTimeout(function() {
-                if (done) return;
-                done = true;
-                cleanup();
-                if (onError) onError("Quá thời gian phản hồi từ máy chủ");
-            }, 15000);
-
-            window[cbName] = function(data) {
-                if (done) return;
-                done = true;
-                clearTimeout(timer);
-                cleanup();
-                if (onSuccess) onSuccess(data);
-            };
-
-            const qs = new URLSearchParams(Object.assign({}, paramsObj, {
-                callback: cbName,
-                t: String(Date.now())
-            }));
-            script.src = CONFIG.SCRIPT_URL + "?" + qs.toString();
-            script.onerror = function() {
-                if (done) return;
-                done = true;
-                clearTimeout(timer);
-                cleanup();
-                if (onError) onError("Lỗi kết nối máy chủ");
-            };
-            document.body.appendChild(script);
-        }
-
-        function loadCustomersAndHistory() {
-            const connEl = document.getElementById("connStatusText");
-            connEl.style.color = "#795548";
-            connEl.innerText = "Đang tải khách...";
-
-            callJsonp({ action: "get_order_init" }, function(res) {
-                if (res && res.status === "SUCCESS") {
-                    allCustomers = Array.isArray(res.customers) ? res.customers : [];
-                    connEl.style.color = "#007b16";
-                    connEl.innerText = "✓ " + allCustomers.length + " khách";
-
-                    // Cập nhật lại số dư nếu đang chọn sẵn một khách
-                    if (selectedCustomer) {
-                        const updated = allCustomers.find(function(c) {
-                            return (c.key || c.ma) === (selectedCustomer.key || selectedCustomer.ma);
-                        });
-                        if (updated) selectCustomer(updated);
-                    }
-                } else {
-                    connEl.style.color = "#c62828";
-                    connEl.innerText = "Lỗi dữ liệu";
-                }
-            }, function(errMsg) {
-                connEl.style.color = "#c62828";
-                connEl.innerText = "Offline";
-                console.warn(errMsg);
-            });
-        }
-
-        // ================= TÌM KIẾM & CHỌN KHÁCH HÀNG =================
         function renderCustomerSuggestions(keyword) {
             const box = document.getElementById("suggestList");
             const cleanKw = removeAccents(keyword).trim();
@@ -953,7 +437,7 @@
             }
 
             if (!Array.isArray(allCustomers) || allCustomers.length === 0) {
-                box.innerHTML = '<div class="suggest-item"><span class="suggest-sub">Chưa tải được danh sách khách (bấm ↻ Tải lại)</span></div>';
+                box.innerHTML = '<div class="suggest-item"><span class="suggest-sub">Chưa tải được danh sách khách (bấm Tải lại)</span></div>';
                 box.style.display = "block";
                 return;
             }
@@ -980,18 +464,12 @@
                 const cKey = c.key || c.ma || "";
                 const cPhone = c.phone || c.sdt || "";
                 const cTk = Number(c.tk) || 0;
-                const ptsVal = formatPts(c.points);
-
                 const div = document.createElement("div");
                 div.className = "suggest-item";
                 div.onclick = function() {
-                    selectCustomer(Object.assign({}, c, {
-                        name: cName,
-                        key: cKey,
-                        phone: cPhone,
-                        tk: cTk
-                    }));
+                    selectCustomer(Object.assign({}, c, { name: cName, key: cKey, phone: cPhone, tk: cTk }));
                 };
+                const ptsVal = formatPts(c.points);
                 div.innerHTML = `
                     <div>
                         <div class="suggest-name">${cName} ${cKey ? "(" + cKey + ")" : ""}</div>
@@ -1008,22 +486,17 @@
             selectedCustomer = cust;
             const cName = cust.name || cust.ten || "Khách hàng";
             const cKey = cust.key || cust.ma || "";
-            const cPhone = cust.phone || cust.sdt || "---";
-            const cTk = Number(cust.tk) || 0;
-
             document.getElementById("custSearch").value = cName + (cKey ? " (" + cKey + ")" : "");
             document.getElementById("clearCustBtn").style.display = "block";
             document.getElementById("suggestList").style.display = "none";
 
             document.getElementById("selName").innerText = cName;
             document.getElementById("selKey").innerText = cKey || "---";
-            document.getElementById("selPhone").innerText = cPhone;
-            document.getElementById("selPts").innerText = formatPts(cust.points);
-            document.getElementById("selTk").innerText = formatVnd(cTk);
+            document.getElementById("selPhone").innerText = cust.phone || cust.sdt || "---";
+            document.getElementById("selTk").innerText = formatVnd(cust.tk);
             document.getElementById("selVip").style.display = cust.isVip ? "inline-block" : "none";
             document.getElementById("selectedCard").style.display = "block";
-
-            updateSummary();
+            renderSummary();
         }
 
         function clearSelectedCustomer() {
@@ -1032,386 +505,185 @@
             document.getElementById("clearCustBtn").style.display = "none";
             document.getElementById("selectedCard").style.display = "none";
             document.getElementById("suggestList").style.display = "none";
-            updateSummary();
+            renderSummary();
         }
 
-        // ================= QUÉT MÃ QR THẺ THÀNH VIÊN =================
-        function toggleQrScanner() {
-            const qrBox = document.getElementById("qrBox");
-            if (qrBox.style.display === "block") {
-                stopQrScanner();
+        function callJsonp(paramsObj, onSuccess, onError) {
+            if (typeof CONFIG === "undefined" || !CONFIG.SCRIPT_URL) {
+                if (onError) onError("Thiếu CONFIG.SCRIPT_URL trong config.js");
                 return;
             }
-            qrBox.style.display = "block";
-            if (!html5QrcodeScanner) {
-                html5QrcodeScanner = new Html5Qrcode("qr-reader");
-            }
-            html5QrcodeScanner.start(
-                { facingMode: "environment" },
-                { fps: 10, qrbox: { width: 210, height: 210 } },
-                function(decodedText) {
-                    stopQrScanner();
-                    const code = String(decodedText || "").trim();
-                    document.getElementById("custSearch").value = code;
-                    document.getElementById("clearCustBtn").style.display = "block";
+            const cbName = "didiTopupCb_" + Date.now() + "_" + Math.floor(Math.random() * 100000);
+            const script = document.createElement("script");
+            let done = false;
 
-                    // Tìm khớp chính xác mã thẻ hoặc SĐT trước
-                    const normCode = removeAccents(code);
-                    const exact = allCustomers.find(function(c) {
-                        const k = removeAccents(c.key || c.ma || "");
-                        const p = String(c.phone || c.sdt || "").replace(/\D/g, "");
-                        return k === normCode || (p && p === code.replace(/\D/g, ""));
-                    });
-
-                    if (exact) {
-                        selectCustomer(exact);
-                    } else {
-                        renderCustomerSuggestions(code);
-                    }
-                },
-                function() {}
-            ).catch(function() {
-                const msgEl = document.getElementById("statusMsg");
-                msgEl.style.color = "#c62828";
-                msgEl.innerText = "❌ Không mở được camera. Vui lòng gõ tên hoặc SĐT để tìm!";
-                qrBox.style.display = "none";
-            });
-        }
-
-        function stopQrScanner() {
-            const qrBox = document.getElementById("qrBox");
-            if (html5QrcodeScanner && html5QrcodeScanner.isScanning) {
-                html5QrcodeScanner.stop().then(function() {
-                    qrBox.style.display = "none";
-                }).catch(function() {
-                    qrBox.style.display = "none";
-                });
-            } else {
-                qrBox.style.display = "none";
-            }
-        }
-
-        // ================= CHỌN MỆNH GIÁ & KHUYẾN MÃI =================
-        function selectAmount(val) {
-            topupAmount = val;
-            document.getElementById("customAmountInput").value = val.toLocaleString("vi-VN");
-            document.querySelectorAll(".amt-btn[data-val]").forEach(function(btn) {
-                btn.classList.toggle("active", Number(btn.dataset.val) === val);
-            });
-            updateSummary();
-        }
-
-        function focusCustomAmount() {
-            const input = document.getElementById("customAmountInput");
-            input.focus();
-            document.querySelectorAll(".amt-btn[data-val]").forEach(function(btn) {
-                btn.classList.remove("active");
-            });
-        }
-
-        function handleCustomAmountInput(inputEl) {
-            topupAmount = formatInputNumber(inputEl);
-            document.querySelectorAll(".amt-btn[data-val]").forEach(function(btn) {
-                btn.classList.toggle("active", Number(btn.dataset.val) === topupAmount);
-            });
-            updateSummary();
-        }
-
-        function selectPromo(type, val) {
-            promoType = type;
-            const customWrap = document.getElementById("customPromoWrap");
-
-            document.querySelectorAll(".promo-btn").forEach(function(btn) {
-                const isMatch = (type === "percent" && btn.dataset.promo === String(val)) ||
-                                (type === "fixed" && btn.dataset.promo === "fixed");
-                btn.classList.toggle("active", isMatch);
-            });
-
-            if (type === "fixed") {
-                customWrap.style.display = "block";
-                const input = document.getElementById("customPromoInput");
-                input.focus();
-                promoValue = parseRawNumber(input.value);
-            } else {
-                customWrap.style.display = "none";
-                promoValue = val;
-            }
-            updateSummary();
-        }
-
-        function handleCustomPromoInput(inputEl) {
-            promoValue = formatInputNumber(inputEl);
-            updateSummary();
-        }
-
-        function getBonusAmount() {
-            if (topupAmount <= 0) return 0;
-            if (promoType === "percent") {
-                return Math.round((topupAmount * promoValue) / 100);
-            }
-            return promoValue;
-        }
-
-        function updateSummary() {
-            const cash = topupAmount;
-            const bonus = getBonusAmount();
-            const totalAdded = cash + bonus;
-
-            document.getElementById("sumCash").innerText = formatVnd(cash);
-            document.getElementById("sumBonus").innerText = "+" + formatVnd(bonus);
-            document.getElementById("sumTotal").innerText = formatVnd(totalAdded);
-
-            const afterRow = document.getElementById("afterBalRow");
-            if (selectedCustomer) {
-                const curTk = Number(selectedCustomer.tk) || 0;
-                afterRow.style.display = "flex";
-                document.getElementById("sumAfterBal").innerText = formatVnd(curTk + totalAdded);
-            } else {
-                afterRow.style.display = "none";
-            }
-        }
-
-        // ================= PHƯƠNG THỨC THANH TOÁN & VIETQR =================
-        function setPayMode(mode) {
-            payMode = mode;
-            document.getElementById("payCashBtn").classList.toggle("active", mode === "TIEN_MAT");
-            document.getElementById("payBankBtn").classList.toggle("active", mode === "CHUYEN_KHOAN");
-            document.getElementById("btnVietQr").style.display = mode === "CHUYEN_KHOAN" ? "block" : "none";
-        }
-
-        function openVietQrModal() {
-            const msgEl = document.getElementById("statusMsg");
-            if (topupAmount <= 0) {
-                msgEl.style.color = "#c62828";
-                msgEl.innerText = "❌ Vui lòng chọn số tiền nạp trước khi hiện mã QR!";
-                return;
-            }
-            if (!bankSettings.bankAcc) {
-                openSettingsModal();
-                return;
-            }
-
-            const custTag = selectedCustomer ? (selectedCustomer.key || selectedCustomer.phone) : "KHACH";
-            const memo = ("NAP THE " + custTag).toUpperCase();
-            const qrUrl = `https://img.vietqr.io/image/${bankSettings.bankId}-${bankSettings.bankAcc}-compact2.png?amount=${topupAmount}&addInfo=${encodeURIComponent(memo)}&accountName=${encodeURIComponent(bankSettings.bankName)}`;
-
-            document.getElementById("vietQrImg").src = qrUrl;
-            document.getElementById("qrAmountText").innerText = formatVnd(topupAmount);
-            document.getElementById("qrMemoText").innerText = memo;
-            document.getElementById("qrBankInfo").innerText = `${bankSettings.bankId} - ${bankSettings.bankAcc}`;
-            document.getElementById("vietQrModal").style.display = "flex";
-        }
-
-        // ================= GỬI LỆNH NẠP TIỀN LÊN SERVER =================
-        function submitTopUp() {
-            const msgEl = document.getElementById("statusMsg");
-            const btnSave = document.getElementById("btnSaveTopup");
-
-            if (!selectedCustomer) {
-                msgEl.style.color = "#c62828";
-                msgEl.innerText = "❌ Vui lòng chọn khách hàng trước!";
-                document.getElementById("custSearch").focus();
-                return;
-            }
-            if (topupAmount <= 0) {
-                msgEl.style.color = "#c62828";
-                msgEl.innerText = "❌ Vui lòng chọn hoặc nhập số tiền cần nạp!";
-                return;
-            }
-
-            const bonus = getBonusAmount();
-            const totalAdded = topupAmount + bonus;
-            const oldTk = Number(selectedCustomer.tk) || 0;
-            const estimatedNewTk = oldTk + totalAdded;
-
-            btnSave.disabled = true;
-            btnSave.innerText = "⌛ ĐANG XỬ LÝ NẠP TIỀN...";
-            msgEl.innerText = "";
-
-            const payload = {
-                action: "topup_card",
-                key: selectedCustomer.key || selectedCustomer.ma || "",
-                phone: selectedCustomer.phone || selectedCustomer.sdt || "",
-                name: selectedCustomer.name || selectedCustomer.ten || "",
-                cash: String(topupAmount),
-                bonus: String(bonus),
-                money: String(totalAdded),
-                pay_mode: payMode
+            const cleanup = function() {
+                try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+                if (script.parentNode) script.parentNode.removeChild(script);
             };
 
-            callJsonp(payload, function(res) {
-                btnSave.disabled = false;
-                btnSave.innerText = "XÁC NHẬN NẠP TIỀN";
+            const timer = setTimeout(function() {
+                if (done) return;
+                done = true;
+                cleanup();
+                if (onError) onError("Quá thời gian máy chủ phản hồi");
+            }, 15000);
 
+            window[cbName] = function(data) {
+                if (done) return;
+                done = true;
+                clearTimeout(timer);
+                cleanup();
+                if (onSuccess) onSuccess(data);
+            };
+
+            const qs = new URLSearchParams(Object.assign({}, paramsObj, {
+                callback: cbName,
+                t: String(Date.now())
+            }));
+            script.src = CONFIG.SCRIPT_URL + "?" + qs.toString();
+            script.onerror = function() {
+                if (done) return;
+                done = true;
+                clearTimeout(timer);
+                cleanup();
+                if (onError) onError("Lỗi kết nối tới Google Apps Script");
+            };
+            document.body.appendChild(script);
+        }
+
+        function loadCustomersAndPending() {
+            const connEl = document.getElementById("connStatus");
+            connEl.innerText = "Đang tải...";
+
+            callJsonp({ action: "get_order_init" }, function(res) {
                 if (res && res.status === "SUCCESS") {
-                    const finalNewTk = (res.newTk !== undefined && res.newTk !== null) ? Number(res.newTk) : estimatedNewTk;
-                    handleTopUpSuccess(selectedCustomer, topupAmount, bonus, totalAdded, finalNewTk, payMode);
-                    loadCustomersAndHistory();
+                    allCustomers = Array.isArray(res.customers) ? res.customers : [];
+                    connEl.innerText = "✓ " + allCustomers.length + " khách";
+                    if (selectedCustomer) {
+                        const targetKey = selectedCustomer.key || selectedCustomer.ma;
+                        const updated = allCustomers.find(function(c) {
+                            return (c.key || c.ma) === targetKey;
+                        });
+                        if (updated) {
+                            selectCustomer(Object.assign({}, updated, {
+                                name: updated.name || updated.ten || selectedCustomer.name,
+                                key: updated.key || updated.ma || targetKey,
+                                phone: updated.phone || updated.sdt || selectedCustomer.phone,
+                                tk: Number(updated.tk) || 0
+                            }));
+                        }
+                    }
                 } else {
-                    msgEl.style.color = "#c62828";
-                    msgEl.innerText = "❌ " + ((res && res.message) || "Nạp tiền thất bại! Vui lòng kiểm tra lại.");
+                    connEl.innerText = "Lỗi dữ liệu";
                 }
             }, function(errMsg) {
-                btnSave.disabled = false;
-                btnSave.innerText = "XÁC NHẬN NẠP TIỀN";
-                msgEl.style.color = "#c62828";
-                msgEl.innerText = "❌ " + errMsg;
+                connEl.innerText = "Offline";
+                console.warn(errMsg);
             });
         }
 
-        function handleTopUpSuccess(cust, cash, bonus, totalAdded, newTk, mode) {
-            const now = new Date();
-            const timeStr = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-            const fullTimeStr = `${String(now.getDate()).padStart(2, "0")}/${String(now.getMonth() + 1).padStart(2, "0")}/${now.getFullYear()} ${timeStr}`;
-            const modeLabel = mode === "CHUYEN_KHOAN" ? "Chuyển khoản" : "Tiền mặt";
+        function renderSessionLogs() {
+            const listEl = document.getElementById("sessionLogList");
+            document.getElementById("sessionCount").innerText = sessionLogs.length;
 
-            // Cập nhật số dư tạm trên danh sách local ngay lập tức
-            cust.tk = newTk;
-
-            // Lưu lịch sử trong ngày vào localStorage
-            const tx = {
-                dateKey: getTodayKey(),
-                time: timeStr,
-                name: cust.name || cust.ten || "Khách hàng",
-                key: cust.key || cust.ma || "",
-                phone: cust.phone || cust.sdt || "",
-                cash: cash,
-                bonus: bonus,
-                totalAdded: totalAdded,
-                newTk: newTk,
-                payMode: mode
-            };
-            todayHistory.unshift(tx);
-            saveTodayHistory();
-            renderTodayHistory();
-
-            // Hiển thị phiếu xác nhận
-            document.getElementById("recTotalAdded").innerText = "+" + formatVnd(totalAdded);
-            document.getElementById("recName").innerText = tx.name;
-            document.getElementById("recKeyPhone").innerText = `${tx.key} • ${tx.phone}`;
-            document.getElementById("recCash").innerText = formatVnd(cash);
-            document.getElementById("recBonus").innerText = "+" + formatVnd(bonus);
-            document.getElementById("recPayMode").innerText = modeLabel;
-            document.getElementById("recNewBalance").innerText = formatVnd(newTk);
-            document.getElementById("recTime").innerText = fullTimeStr;
-            document.getElementById("receiptModal").style.display = "flex";
-
-            // Reset form cho giao dịch kế tiếp
-            const msgEl = document.getElementById("statusMsg");
-            msgEl.style.color = "#007b16";
-            msgEl.innerText = `✅ Đã nạp +${formatVnd(totalAdded)} cho ${tx.name}!`;
-
-            topupAmount = 0;
-            document.getElementById("customAmountInput").value = "";
-            document.querySelectorAll(".amt-btn[data-val]").forEach(function(b) { b.classList.remove("active"); });
-            selectPromo("percent", 0);
-            document.getElementById("customPromoInput").value = "";
-            clearSelectedCustomer();
-        }
-
-        // ================= LỊCH SỬ NẠP TIỀN TRONG NGÀY =================
-        function loadTodayHistory() {
-            try {
-                const raw = localStorage.getItem("didi_topup_history");
-                const all = raw ? JSON.parse(raw) : [];
-                const todayKey = getTodayKey();
-                todayHistory = Array.isArray(all) ? all.filter(function(item) { return item.dateKey === todayKey; }) : [];
-            } catch (e) {
-                todayHistory = [];
-            }
-            renderTodayHistory();
-        }
-
-        function saveTodayHistory() {
-            try {
-                localStorage.setItem("didi_topup_history", JSON.stringify(todayHistory.slice(0, 100)));
-            } catch (e) {}
-        }
-
-        function renderTodayHistory() {
-            const listEl = document.getElementById("historyList");
-            document.getElementById("todayCount").innerText = todayHistory.length;
-
-            let sumCash = 0;
-            let sumBank = 0;
-            todayHistory.forEach(function(item) {
-                if (item.payMode === "CHUYEN_KHOAN") sumBank += Number(item.cash) || 0;
-                else sumCash += Number(item.cash) || 0;
-            });
-
-            document.getElementById("statCash").innerText = formatVnd(sumCash);
-            document.getElementById("statBank").innerText = formatVnd(sumBank);
-            document.getElementById("statTotal").innerText = formatVnd(sumCash + sumBank);
-
-            if (!todayHistory.length) {
-                listEl.innerHTML = '<div class="empty-text">Chưa có giao dịch nạp tiền nào hôm nay</div>';
+            if (!sessionLogs.length) {
+                listEl.innerHTML = '<div class="empty-msg">Chưa có giao dịch nạp tiền nào</div>';
                 return;
             }
 
             listEl.innerHTML = "";
-            todayHistory.forEach(function(item) {
+            sessionLogs.forEach(function(item) {
                 const div = document.createElement("div");
-                div.className = "history-item";
-                const payText = item.payMode === "CHUYEN_KHOAN" ? "Chuyển khoản" : "Tiền mặt";
+                div.className = "log-item";
                 div.innerHTML = `
-                    <div class="hist-main">
-                        <strong>${item.name} (${item.key})</strong><br>
-                        <span style="color:#795548;font-size:12px;">${item.time} • ${payText} • Sau nạp: <strong>${formatVnd(item.newTk)}</strong></span>
+                    <div>
+                        <strong>${item.name}</strong> (${item.key})<br>
+                        <span style="color:#795548;font-size:12px;">${item.time} • SĐT: ${item.phone || "---"}</span>
                     </div>
-                    <div class="hist-money">
-                        +${formatVnd(item.totalAdded)}
-                        <span class="hist-sub-money">Thu: ${formatVnd(item.cash)}</span>
-                    </div>
+                    <div class="log-amt">+${formatVnd(item.money)}</div>
                 `;
                 listEl.appendChild(div);
             });
         }
 
-        // ================= CÀI ĐẶT VIETQR & MODAL =================
-        function loadBankSettings() {
-            try {
-                const saved = localStorage.getItem("didi_bank_settings");
-                if (saved) {
-                    bankSettings = Object.assign(bankSettings, JSON.parse(saved));
-                } else if (typeof CONFIG !== "undefined" && CONFIG) {
-                    if (CONFIG.BANK_ID) bankSettings.bankId = CONFIG.BANK_ID;
-                    if (CONFIG.BANK_ACC) bankSettings.bankAcc = CONFIG.BANK_ACC;
-                    if (CONFIG.BANK_NAME) bankSettings.bankName = CONFIG.BANK_NAME;
+        function submitTopup() {
+            const btn = document.getElementById("btnTopup");
+            if (!selectedCustomer) {
+                setStatus("err", "❌ Vui lòng chọn khách hàng trước khi nạp!");
+                return;
+            }
+            if (!topupAmount || isNaN(topupAmount) || topupAmount <= 0) {
+                setStatus("err", "❌ Vui lòng chọn hoặc nhập số tiền nạp lớn hơn 0!");
+                return;
+            }
+
+            const custKey = String(selectedCustomer.key || selectedCustomer.ma || "").trim();
+            const custName = String(selectedCustomer.name || selectedCustomer.ten || "").trim();
+            const custPhone = String(selectedCustomer.phone || selectedCustomer.sdt || "").trim();
+            const amountToSend = topupAmount;
+
+            btn.disabled = true;
+            btn.innerText = "⌛ ĐANG GỬI LÊN MÁY CHỦ...";
+            setStatus("wait", "⌛ Đang lưu nạp tiền cho <strong>" + custName + "</strong> (" + custKey + ")...");
+
+            callJsonp({
+                action: "topup_card",
+                key: custKey,
+                name: custName,
+                phone: custPhone,
+                money: String(amountToSend)
+            }, function(res) {
+                btn.disabled = false;
+                btn.innerText = "XÁC NHẬN NẠP TIỀN";
+
+                if (res && res.status === "SUCCESS") {
+                    const now = new Date();
+                    const hh = String(now.getHours()).padStart(2, "0");
+                    const mm = String(now.getMinutes()).padStart(2, "0");
+                    sessionLogs.unshift({
+                        key: custKey,
+                        name: custName,
+                        phone: custPhone,
+                        money: amountToSend,
+                        time: hh + ":" + mm
+                    });
+                    renderSessionLogs();
+
+                    setStatus(
+                        "ok",
+                        "✅ <strong>NẠP TIỀN THÀNH CÔNG!</strong><br>Đã lưu +" + formatVnd(amountToSend) + " cho <strong>" + custName + "</strong> (" + custKey + ")"
+                    );
+
+                    setAmount(0);
+                    clearSelectedCustomer();
+                    loadCustomersAndPending();
+                } else {
+                    const errDetail = (res && (res.message || res.error)) || "Máy chủ báo nạp tiền thất bại!";
+                    setStatus("err", "❌ <strong>NẠP TIỀN KHÔNG THÀNH CÔNG:</strong> " + errDetail);
                 }
-            } catch (e) {}
+            }, function(errMsg) {
+                btn.disabled = false;
+                btn.innerText = "XÁC NHẬN NẠP TIỀN";
+                setStatus("err", "❌ <strong>LỖI PHẢN HỒI:</strong> " + (errMsg || "Không nhận được phản hồi từ máy chủ"));
+            });
         }
 
-        function openSettingsModal() {
-            document.getElementById("setBankId").value = bankSettings.bankId || "MB";
-            document.getElementById("setBankAcc").value = bankSettings.bankAcc || "";
-            document.getElementById("setBankName").value = bankSettings.bankName || "";
-            document.getElementById("settingsModal").style.display = "flex";
-        }
-
-        function saveBankSettings() {
-            bankSettings.bankId = document.getElementById("setBankId").value;
-            bankSettings.bankAcc = document.getElementById("setBankAcc").value.trim();
-            bankSettings.bankName = document.getElementById("setBankName").value.trim().toUpperCase();
-            try {
-                localStorage.setItem("didi_bank_settings", JSON.stringify(bankSettings));
-            } catch (e) {}
-            closeModal("settingsModal");
-            const msgEl = document.getElementById("statusMsg");
-            msgEl.style.color = "#007b16";
-            msgEl.innerText = "✅ Đã lưu thông tin tài khoản VietQR!";
-        }
-
-        function closeModal(id) {
-            document.getElementById(id).style.display = "none";
-        }
-
-        // ================= SỰ KIỆN KHỞI TẠO =================
         document.getElementById("custSearch").addEventListener("input", function(e) {
             selectedCustomer = null;
             document.getElementById("selectedCard").style.display = "none";
             document.getElementById("clearCustBtn").style.display = e.target.value ? "block" : "none";
-            updateSummary();
+            renderSummary();
             renderCustomerSuggestions(e.target.value);
+        });
+
+        document.getElementById("amountInput").addEventListener("input", function(e) {
+            const digitsOnly = String(e.target.value || "").replace(/\D/g, "");
+            const numVal = digitsOnly ? Number(digitsOnly) : 0;
+            topupAmount = numVal;
+            e.target.value = numVal > 0 ? numVal.toLocaleString("vi-VN") : "";
+            syncPresetButtons(numVal);
+            renderSummary();
         });
 
         window.onload = function() {
@@ -1419,14 +691,9 @@
                 document.title = "Nạp Tiền Thẻ - " + CONFIG.SHOP_NAME;
                 document.getElementById("pageHeaderTitle").innerText = "💳 NẠP TIỀN - " + CONFIG.SHOP_NAME.toUpperCase();
             }
-            const now = new Date();
-            document.getElementById("todayDateLabel").innerText =
-                `${String(now.getDate()).padStart(2, "0")}/${String(now.getMonth() + 1).padStart(2, "0")}/${now.getFullYear()}`;
-
-            loadBankSettings();
-            loadTodayHistory();
-            updateSummary();
-            loadCustomersAndHistory();
+            renderSummary();
+            renderSessionLogs();
+            loadCustomersAndPending();
         };
     </script>
 </body>
