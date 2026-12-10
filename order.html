@@ -101,6 +101,8 @@
         let selectedCustomer = null;
         let cart = {};
         let payMode = "TRU_TK";
+        let pendingSearchRefreshKey = "";
+        let pendingSearchRefreshKw = "";
 
         function formatVnd(num) {
             return (Number(num) || 0).toLocaleString("vi-VN") + "đ";
@@ -274,6 +276,14 @@
             box.style.display = "block";
         }
 
+        function triggerCustomerSearch(keyword) {
+            const searchInput = document.getElementById("custSearch");
+            const val = (keyword !== undefined && keyword !== null) ? String(keyword) : String(searchInput.value || "");
+            searchInput.value = val;
+            document.getElementById("clearCustBtn").style.display = val ? "block" : "none";
+            renderCustomerSuggestions(val);
+        }
+
         function selectCustomer(cust) {
             selectedCustomer = cust;
             const cName = cust.name || cust.ten || "Khách hàng";
@@ -293,6 +303,8 @@
 
         function clearSelectedCustomer() {
             selectedCustomer = null;
+            pendingSearchRefreshKey = "";
+            pendingSearchRefreshKw = "";
             document.getElementById("custSearch").value = "";
             document.getElementById("clearCustBtn").style.display = "none";
             document.getElementById("selectedCard").style.display = "none";
@@ -348,14 +360,37 @@
             const pendingEl = document.getElementById("pendingList");
             pendingEl.innerHTML = '<div class="cart-empty">Đang tải dữ liệu...</div>';
 
+            const currentSearchInput = document.getElementById("custSearch").value || "";
+            const targetKey = pendingSearchRefreshKey || (selectedCustomer ? (selectedCustomer.key || selectedCustomer.ma || "") : "");
+            const targetKw = pendingSearchRefreshKw || currentSearchInput;
+
             callJsonp({ action: "get_order_init" }, function(res) {
                 if (res && res.status === "SUCCESS") {
                     allCustomers = Array.isArray(res.customers) ? res.customers : [];
                     renderPendingOrders(Array.isArray(res.pending) ? res.pending : []);
-                    if (selectedCustomer) {
-                        const updated = allCustomers.find(function(c) { return (c.key || c.ma) === (selectedCustomer.key || selectedCustomer.ma); });
-                        if (updated) selectCustomer(updated);
+
+                    if (targetKey) {
+                        const updated = allCustomers.find(function(c) {
+                            return String(c.key || c.ma || "").toUpperCase() === String(targetKey).toUpperCase();
+                        });
+                        if (updated) {
+                            const cName = updated.name || updated.ten || "Khách hàng";
+                            const cKey = updated.key || updated.ma || "";
+                            const cPhone = updated.phone || updated.sdt || "";
+                            const cTk = Number(updated.tk) || 0;
+                            selectCustomer(Object.assign({}, updated, { name: cName, key: cKey, phone: cPhone, tk: cTk }));
+                        }
                     }
+
+                    if (targetKw) {
+                        triggerCustomerSearch(targetKw);
+                        if (targetKey) {
+                            document.getElementById("suggestList").style.display = "none";
+                        }
+                    }
+
+                    pendingSearchRefreshKey = "";
+                    pendingSearchRefreshKw = "";
                 } else {
                     pendingEl.innerHTML = '<div class="cart-empty">Chưa kết nối được dữ liệu đơn chờ</div>';
                 }
@@ -458,6 +493,10 @@
             btnSave.innerText = "⌛ ĐANG LƯU ĐƠN...";
             msgEl.innerText = "";
 
+            const savedKey = selectedCustomer.key || selectedCustomer.ma || "";
+            const savedName = selectedCustomer.name || selectedCustomer.ten || "";
+            const savedKw = document.getElementById("custSearch").value || savedKey || savedName;
+
             callJsonp({
                 action: "save_pending_order",
                 key: selectedCustomer.key,
@@ -473,11 +512,12 @@
 
                 if (res && res.status === "SUCCESS") {
                     msgEl.style.color = "#007b16";
-                    msgEl.innerText = "✅ Đã lưu đơn cho " + selectedCustomer.name + "! Mời khách quét thẻ.";
+                    msgEl.innerText = "✅ Đã lưu đơn cho " + savedName + "! Mời khách quét thẻ.";
                     cart = {};
                     renderMenuButtons();
                     renderCart();
-                    clearSelectedCustomer();
+                    pendingSearchRefreshKey = savedKey;
+                    pendingSearchRefreshKw = savedKw;
                     loadCustomersAndPending();
                 } else {
                     msgEl.style.color = "#c62828";
