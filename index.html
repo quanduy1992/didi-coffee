@@ -348,18 +348,27 @@
                     const timeText = item.time || '';
                     const isNapItem = /nạp|nap/i.test(noteText + " " + (item.status || ""));
 
-                    let rawMoneyNum = 0;
+                    // Nhận trực tiếp số tiền nạp/trừ từ item.money (vd: -13000 hoặc +500000)
+                    let moneyNum = 0;
                     if (item && item.money !== undefined && item.money !== null && item.money !== "") {
-                        rawMoneyNum = Math.abs(Number(String(item.money).replace(/[^\d.-]/g, "")) || 0);
+                        moneyNum = Number(item.money) || 0;
                     } else if (item && item.moneyText) {
-                        rawMoneyNum = Math.abs(Number(String(item.moneyText).replace(/[^\d.-]/g, "")) || 0);
+                        moneyNum = Number(String(item.moneyText).replace(/[^\d.-]/g, "")) || 0;
                     }
+                    const absMoneyNum = Math.abs(moneyNum);
 
                     const itemMoneyText = isNapItem
-                        ? ("+" + rawMoneyNum.toLocaleString("vi-VN") + " VNĐ")
-                        : ("-" + rawMoneyNum.toLocaleString("vi-VN") + " VNĐ");
+                        ? ("+" + absMoneyNum.toLocaleString("vi-VN") + " VNĐ")
+                        : ("-" + absMoneyNum.toLocaleString("vi-VN") + " VNĐ");
 
-                    const moneyColor = isNapItem ? "#007b16" : (rawMoneyNum > 0 ? "#b71c1c" : "#6d4c41");
+                    const moneyColor = isNapItem ? "#007b16" : (absMoneyNum > 0 ? "#b71c1c" : "#6d4c41");
+
+                    // Nhận trực tiếp số tiền còn lại theo lịch sử từ item.remainingMoney (nếu có)
+                    const hasRemaining = (item && item.remainingMoney !== undefined && item.remainingMoney !== null && item.remainingMoney !== "");
+                    const remainingNum = hasRemaining ? Math.abs(Number(item.remainingMoney) || 0) : 0;
+                    const remainingHtml = hasRemaining
+                        ? ` • <span style="color:#0d47a1;font-weight:700;">Còn lại: ${remainingNum.toLocaleString("vi-VN")} VNĐ</span>`
+                        : "";
 
                     li.innerHTML = `
                         <div>
@@ -367,7 +376,7 @@
                                 <span>${noteText}</span>
                                 <span class="view-history-money" style="font-size:12px;font-weight:700;color:${moneyColor};">${itemMoneyText}</span>
                             </div>
-                            <div class="view-history-time">${timeText}</div>
+                            <div class="view-history-time">${timeText}${remainingHtml}</div>
                         </div>
                         <div class="view-history-delta ${isPlus ? '' : 'minus'}">${signText} đ</div>
                     `;
