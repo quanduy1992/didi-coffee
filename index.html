@@ -693,16 +693,17 @@
                     document.getElementById('inputCode').value = ""; 
 
                     if (resData.vip && resData.vip.toUpperCase() === "VIP") {
+                        const vipPoints = CONFIG.REDEEM_POINTS - CONFIG.VIP_DISCOUNT;
                         setTimeout(function() {
-                            alert("🎉 Chúc mừng bạn đã được nâng cấp lên thành viên VIP! Ưu đãi đặc quyền: Dùng 14 điểm để đổi 1 ly bất kỳ.");
+                            alert(`🎉 Chúc mừng bạn đã được nâng cấp lên thành viên VIP! Ưu đãi đặc quyền: Dùng ${vipPoints} điểm để đổi 1 ly bất kỳ.`);
                         }, 400);
                     }
 
-                    if (resData.isTop1 === true) {
+                    /*if (resData.isTop1 === true) {
                         setTimeout(function() {
                             alert("Chúc mừng! Quý khách đang có số điểm tích lũy cao nhất: " + resData.points + " điểm.");
                         }, 800);
-                    }
+                    }*/
                 } 
                 else if (resData && resData.status === "USED") {
                     resultDiv.innerHTML = `
