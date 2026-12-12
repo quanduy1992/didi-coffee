@@ -1401,6 +1401,7 @@
           const amt = Number(inputEl ? inputEl.value : 0) || 0;
           const memo = _buildTopupMemo_(info.code);
           const statusEl = document.getElementById("topupStatusMsg");
+          const submitBtn = document.querySelector("#topupModal button[onclick*='submitTopupRequest']");
         
           if (amt < 10000) {
             if (statusEl) {
@@ -1412,11 +1413,11 @@
             return;
           }
         
-          if (statusEl) {
-            statusEl.style.display = "block";
-            statusEl.style.background = "#fff8e1";
-            statusEl.style.color = "#795548";
-            statusEl.textContent = "⏳ Đã ghi nhận yêu cầu nạp " + _formatVnd_(amt) + " (ND: " + memo + "). Quầy sẽ kiểm tra tiền về và cộng vào tài khoản cho bạn.";
+          if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.dataset.origText = submitBtn.dataset.origText || submitBtn.textContent;
+            submitBtn.textContent = "✅ Đã hoàn tất";
+            submitBtn.style.opacity = "0.75";
           }
         
           if (TOPUP_CONFIG.scriptUrl) {
@@ -1430,6 +1431,55 @@
               current_vnd: String(info.currentVnd)
             });
             fetch(TOPUP_CONFIG.scriptUrl + "?" + params.toString(), { mode: "no-cors" }).catch(function () {});
+          }
+        
+          const finalMsg = "✅ Đã hoàn tất. Tiền sẽ vào tk trong 1h tới.";
+        
+          closeTopupModal();
+        
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = submitBtn.dataset.origText || submitBtn.textContent;
+            submitBtn.style.opacity = "";
+          }
+        
+          if (typeof showToast === "function") {
+            showToast(finalMsg);
+          } else {
+            let toast = document.getElementById("didiTopupToast");
+            if (!toast) {
+              toast = document.createElement("div");
+              toast.id = "didiTopupToast";
+              toast.style.position = "fixed";
+              toast.style.left = "50%";
+              toast.style.bottom = "24px";
+              toast.style.transform = "translateX(-50%)";
+              toast.style.zIndex = "99999";
+              toast.style.maxWidth = "90vw";
+              toast.style.padding = "12px 18px";
+              toast.style.borderRadius = "10px";
+              toast.style.background = "#1b5e20";
+              toast.style.color = "#fff";
+              toast.style.fontWeight = "700";
+              toast.style.fontSize = "14px";
+              toast.style.boxShadow = "0 6px 20px rgba(0,0,0,0.28)";
+              toast.style.textAlign = "center";
+              document.body.appendChild(toast);
+            }
+            toast.textContent = finalMsg;
+            toast.style.display = "block";
+            toast.style.opacity = "1";
+        
+            if (window._didiTopupToastTimer_) {
+              clearTimeout(window._didiTopupToastTimer_);
+            }
+            window._didiTopupToastTimer_ = setTimeout(function () {
+              toast.style.opacity = "0";
+              toast.style.transition = "opacity 0.25s ease";
+              setTimeout(function () {
+                toast.style.display = "none";
+              }, 250);
+            }, 4000);
           }
         }
     </script>
