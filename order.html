@@ -493,9 +493,7 @@
             btnSave.innerText = "⌛ ĐANG LƯU ĐƠN...";
             msgEl.innerText = "";
 
-            const savedKey = selectedCustomer.key || selectedCustomer.ma || "";
             const savedName = selectedCustomer.name || selectedCustomer.ten || "";
-            const savedKw = document.getElementById("custSearch").value || savedKey || savedName;
 
             callJsonp({
                 action: "save_pending_order",
@@ -516,8 +514,7 @@
                     cart = {};
                     renderMenuButtons();
                     renderCart();
-                    pendingSearchRefreshKey = savedKey;
-                    pendingSearchRefreshKw = savedKw;
+                    clearSelectedCustomer();
                     loadCustomersAndPending();
                 } else {
                     msgEl.style.color = "#c62828";
