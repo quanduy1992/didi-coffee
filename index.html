@@ -1290,9 +1290,18 @@
           };
         }
         
-        function _buildTopupMemo_(code) {
-          const cleanCode = _slugNoAccent_(code).replace(/[^A-Za-z0-9]/g, "").toUpperCase();
-          return cleanCode ? ("NAP " + cleanCode) : "NAP TIEN DIDI";
+        function _buildTopupMemo_(code, name) {
+          const info = _getCurrentCardInfo_();
+          const rawName = (name !== undefined && name !== null && String(name).trim() !== "")
+            ? String(name)
+            : (info.name || code || "KHACH");
+          const cleanName = _slugNoAccent_(rawName)
+            .replace(/[^A-Za-z0-9\s]/g, " ")
+            .replace(/\s+/g, " ")
+            .trim()
+            .toUpperCase();
+        
+          return cleanName ? (cleanName + " CK") : "KHACH CK";
         }
         //hàm bảng nạp tiền
         function _updateTopupQrAndPreview_() {
