@@ -424,10 +424,10 @@
             resultDiv.innerHTML = `
                 <div class="success-box">
                     <div>✅ TÍCH ĐIỂM THÀNH CÔNG!</div>
-                    <div id="scanItemsBox" style="display:none; margin-top:6px; font-size:13px; color:#5c2d0c;">
-                      🍹 Món đã gọi: <strong id="scanItemsText"></strong>
-                    </div>
                     <div style="margin-top:4px;font-weight:700;">${name}${code ? " (" + code + ")" : ""}</div>
+                    <div id="scanItemsBox" style="display:none; margin-top:6px; font-size:15px; color:#0d47a1;">
+                      🍹<strong id="scanItemsText"></strong>🍹
+                    </div>
                     ${added > 0 ? `<div style="margin-top:4px;font-weight:800;color:#007b16;">Đã cộng: +${added} điểm</div>` : ""}
                     <div style="margin-top:4px;font-weight:800;color:#b71c1c;">${deductLabel}</div>
                     <div style="margin-top:2px;font-weight:800;color:#0d47a1;">Số dư TK còn lại: ${remainVndText}</div>
