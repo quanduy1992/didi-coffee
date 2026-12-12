@@ -1239,13 +1239,15 @@
                 });
             }
         })();
-        // --- CẤU HÌNH NẠP TIỀN VÀO TÀI KHOẢN ---
+        // --- CẤU HÌNH NẠP TIỀN VÀO TÀI KHOẢN (LẤY TRỰC TIẾP TỪ CONFIG) ---
+        const _BASE_CFG_ = (typeof CONFIG !== "undefined" && CONFIG) ? CONFIG : {};
+        
         const TOPUP_CONFIG = {
-          bankBin: "970422",          // Mã BIN ngân hàng (vd: 970422 = MB Bank, 970415 = VietinBank, 970436 = Vietcombank)
-          bankName: "MB Bank",
-          bankAcc: "0000000000",      // Thay số tài khoản thực tế của quán
-          bankHolder: "DI DI COFFEE",  // Thay tên chủ tài khoản không dấu
-          scriptUrl: ""               // Dán URL Web App Apps Script nếu muốn gửi yêu cầu tự động về sheet/Telegram
+          bankBin: String(_BASE_CFG_.BANK_BIN || "970422").trim(),
+          bankName: String(_BASE_CFG_.BANK_NAME || "MB Bank").trim(),
+          bankAcc: String(_BASE_CFG_.SO_TK || "").trim(),
+          bankHolder: String(_BASE_CFG_.NAME_TK || "").trim(),
+          scriptUrl: String(_BASE_CFG_.SCRIPT_URL || "").trim()
         };
         
         function _parseVndNumber_(text) {
