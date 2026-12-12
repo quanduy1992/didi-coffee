@@ -1294,7 +1294,7 @@
           const cleanCode = _slugNoAccent_(code).replace(/[^A-Za-z0-9]/g, "").toUpperCase();
           return cleanCode ? ("NAP " + cleanCode) : "NAP TIEN DIDI";
         }
-        
+        //hàm bảng nạp tiền
         function _updateTopupQrAndPreview_() {
           const info = _getCurrentCardInfo_();
           const inputEl = document.getElementById("topupAmountInput");
@@ -1304,8 +1304,14 @@
           const curEl = document.getElementById("topupCurBalance");
           const nextEl = document.getElementById("topupNextBalance");
           const memoEl = document.getElementById("topupMemoText");
-          if (curEl) curEl.textContent = _formatVnd_(info.currentVnd);
-          if (nextEl) nextEl.textContent = _formatVnd_(info.currentVnd + amt);
+          if (curEl) {
+            curEl.textContent = _formatVnd_(info.currentVnd);
+            curEl.style.color = "#3e2723";
+          }
+          if (nextEl) {
+            nextEl.textContent = _formatVnd_(info.currentVnd + amt);
+            nextEl.style.color = "#8b0000";
+          }
           if (memoEl) memoEl.textContent = memo;
         
           document.querySelectorAll(".topup-preset-btn").forEach(function (btn) {
@@ -1313,6 +1319,8 @@
             const active = pAmt === amt;
             btn.style.background = active ? "#f8d26a" : "#fff";
             btn.style.borderColor = active ? "#b71c1c" : "#d9a441";
+            btn.style.color = active ? "#8b0000" : "#3e2723";
+            btn.style.fontWeight = "700";
           });
         
           const qrImg = document.getElementById("topupQrImg");
