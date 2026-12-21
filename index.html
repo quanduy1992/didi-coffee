@@ -51,21 +51,17 @@
                 <button type="button" id="viewDoiQuaTetBtn" class="view-redeem-cf">Đổi 300 điểm = Hộp quà tết</button>
                 <button type="button" id="viewDoiDiem2026Btn" class="view-redeem-cf">Lưu lại điểm đổi cũ (trước 2027)</button>
 <!--đổi điểm luu lại 2026-->
-                <div id="modalDoiDiem2026" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:9999; align-items:center; justify-content:center; padding:16px;">
-                  <div style="background:#fff; color:#111; width:100%; max-width:400px; border-radius:12px; padding:20px; box-shadow:0 10px 30px rgba(0,0,0,0.25); font-family:inherit;">
-                    <h3 style="margin:0 0 12px; font-size:18px;">Xác nhận đổi điểm trước 2027</h3>
-                    <div style="line-height:1.7; font-size:14px;">
-                      <div>Điểm hiện tại: <strong id="d26DiemHienTai">0</strong></div>
-                      <div>Số ly tối đa có thể đổi: <strong id="d26SoLy">0</strong> ly</div>
-                      <div>Số điểm đổi: <strong id="d26DiemDoi">0</strong> điểm</div>
-                      <div>Giảm trừ VIP: <strong id="d26GiamVip">0</strong> điểm/ly</div>
-                      <div>Tiền quy đổi cộng vào TK: <strong id="d26TienCong">0 VNĐ</strong></div>
-                    </div>
-                    <div style="display:flex; gap:10px; margin-top:18px; justify-content:flex-end;">
-                      <button type="button" id="btnHuyDoi2026" style="padding:8px 14px; border:1px solid #ccc; background:#f5f5f5; border-radius:8px; cursor:pointer;">Đóng</button>
-                      <button type="button" id="btnXacNhanDoi2026" style="padding:8px 14px; border:none; background:#111; color:#fff; border-radius:8px; cursor:pointer;">Xác nhận đổi</button>
-                    </div>
+                <div id="viewD26Panel" class="view-tet-redeem-panel" style="display:none; clear:both;">
+                  <div class="view-tet-redeem-desc" id="viewD26Desc">
+                    Đang có: <strong id="d26DiemHienTai">0</strong> điểm — đổi <strong id="d26SoLy">0</strong> ly
+                    (trừ <strong id="d26DiemDoi">0</strong> điểm, VIP -<strong id="d26GiamVip">0</strong>đ/ly)
+                    cộng <strong id="d26TienCong">0 VNĐ</strong> vào TK?
                   </div>
+                  <div class="view-redeem-actions" id="viewD26Actions">
+                    <button type="button" class="view-redeem-cf view-redeem-confirm" id="viewD26ConfirmBtn" style="margin-top:0;background:linear-gradient(135deg,#c94a4a,#b53b3b);border-color:#c94a4a;color:#fff8e1;">Xác nhận đổi</button>
+                    <button type="button" class="view-redeem-cf view-redeem-cancel" id="viewD26CancelBtn" style="margin-top:0;background:#c94a4a;border-color:#c94a4a;color:#fff8e1;">Hủy</button>
+                  </div>
+                  <div class="view-tet-redeem-msg" id="viewD26Msg"></div>
                 </div>
                 <div id="viewTetRedeemPanel" class="view-tet-redeem-panel">
                     <div class="view-tet-redeem-desc" id="viewTetRedeemDesc"></div>
@@ -133,7 +129,17 @@
             }
         }
 // === lưu điểm 2026 CẬP NHẬT: Chỉ gửi key + money + vip_discount (server tự kiểm tra điểm & tính lại) ===
-// === lưu điểm 2026 HOÀN CHỈNH (gửi JSONP + thông báo inline giống đổi quà Tết + reload) ===
+// === lưu điểm 2026 HOÀN CHỈNH (inline panel + JSONP + thông báo inline + reload) ===
+        (function () {
+          var styleFix = document.getElementById("d26InlineForceStyle");
+          if (!styleFix) {
+            styleFix = document.createElement("style");
+            styleFix.id = "d26InlineForceStyle";
+            styleFix.textContent = "#modalDoiDiem2026{display:none!important;}";
+            document.head.appendChild(styleFix);
+          }
+        })();
+        
         function d26ResolveScriptUrl(btnOpen) {
           var cfgUrl = (typeof CONFIG !== "undefined" && CONFIG && CONFIG.SCRIPT_URL) ? CONFIG.SCRIPT_URL : "";
           var winUrl = (
@@ -207,60 +213,43 @@
         (function initDoiDiem2026UI() {
           function byId(id) { return document.getElementById(id); }
         
-          function ensureInlineNotice() {
-            var box = byId("viewD26Notice");
-            if (box) return box;
+          function replaceWithCleanButton(id) {
+            var oldBtn = byId(id);
+            if (!oldBtn || !oldBtn.parentNode) return null;
+            oldBtn.removeAttribute("onclick");
+            var cleanBtn = oldBtn.cloneNode(true);
+            oldBtn.parentNode.replaceChild(cleanBtn, oldBtn);
+            return cleanBtn;
+          }
+        
+          function ensureInlinePanel() {
+            var panel = byId("viewD26Panel");
+            if (panel) return panel;
         
             var anchor = byId("viewDoiDiem2026Btn");
             var parent = (anchor && anchor.parentNode) || byId("viewProfileCard");
             if (!parent) return null;
         
-            box = document.createElement("div");
-            box.id = "viewD26Notice";
-            box.style.cssText = [
-              "display:none",
-              "margin-top:10px",
-              "padding:12px 14px",
-              "border-radius:12px",
-              "background:#f7efe6",
-              "border:1px solid #ead8c3",
-              "text-align:center",
-              "font-size:14px",
-              "font-weight:800",
-              "line-height:1.45"
-            ].join(";");
+            panel = document.createElement("div");
+            panel.id = "viewD26Panel";
+            panel.className = "view-tet-redeem-panel";
+            panel.style.display = "none";
+            panel.style.clear = "both";
+            panel.innerHTML = [
+              '<div class="view-tet-redeem-desc" id="viewD26Desc"></div>',
+              '<div class="view-redeem-actions" id="viewD26Actions">',
+              '  <button type="button" class="view-redeem-cf view-redeem-confirm" id="viewD26ConfirmBtn" style="margin-top:0;background:linear-gradient(135deg,#c94a4a,#b53b3b);border-color:#c94a4a;color:#fff8e1;">Xác nhận đổi</button>',
+              '  <button type="button" class="view-redeem-cf view-redeem-cancel" id="viewD26CancelBtn" style="margin-top:0;background:#c94a4a;border-color:#c94a4a;color:#fff8e1;">Hủy</button>',
+              '</div>',
+              '<div class="view-tet-redeem-msg" id="viewD26Msg"></div>'
+            ].join("");
         
             if (anchor && anchor.nextSibling) {
-              parent.insertBefore(box, anchor.nextSibling);
+              parent.insertBefore(panel, anchor.nextSibling);
             } else {
-              parent.appendChild(box);
+              parent.appendChild(panel);
             }
-            return box;
-          }
-        
-          function showInlineNotice(htmlText, isError) {
-            var box = ensureInlineNotice();
-            if (!box) return;
-            box.style.display = "block";
-            box.style.color = isError ? "#b71c1c" : "#007b16";
-            box.innerHTML = htmlText;
-          }
-        
-          function applyModalButtonContrast() {
-            var btnClose = byId("btnHuyDoi2026");
-            var btnConfirm = byId("btnXacNhanDoi2026");
-            if (btnClose) {
-              btnClose.style.setProperty("background", "#e5e7eb", "important");
-              btnClose.style.setProperty("color", "#111111", "important");
-              btnClose.style.setProperty("border", "1px solid #9ca3af", "important");
-              btnClose.style.setProperty("opacity", "1", "important");
-            }
-            if (btnConfirm) {
-              btnConfirm.style.setProperty("background", "#b71c1c", "important");
-              btnConfirm.style.setProperty("color", "#fff8e1", "important");
-              btnConfirm.style.setProperty("border", "1px solid #ffd54f", "important");
-              btnConfirm.style.setProperty("opacity", "1", "important");
-            }
+            return panel;
           }
         
           function parseFromUrlAndMeta() {
@@ -320,57 +309,85 @@
             };
           }
         
-          function openModal2026() {
-            var modal = byId("modalDoiDiem2026");
-            if (!modal) return;
+          function openPanel2026() {
+            var panel = ensureInlinePanel();
+            if (!panel) return;
+        
             var st = getCurrentCustomerState();
-            if (byId("d26DiemHienTai")) byId("d26DiemHienTai").textContent = st.curPts;
-            if (byId("d26SoLy")) byId("d26SoLy").textContent = st.cups;
-            if (byId("d26DiemDoi")) byId("d26DiemDoi").textContent = st.deducted;
-            if (byId("d26GiamVip")) byId("d26GiamVip").textContent = st.vipDiscount;
-            if (byId("d26TienCong")) byId("d26TienCong").textContent = st.addedMoney.toLocaleString("vi-VN") + " VNĐ";
-            applyModalButtonContrast();
-            modal.style.display = "flex";
+            var descEl = byId("viewD26Desc");
+            var msgEl = byId("viewD26Msg");
+            var actionsEl = byId("viewD26Actions");
+            var confirmBtn = byId("viewD26ConfirmBtn");
+        
+            if (msgEl) {
+              msgEl.textContent = "";
+              msgEl.style.color = "#5c2415";
+            }
+            if (actionsEl) actionsEl.style.display = "flex";
+            if (confirmBtn) {
+              confirmBtn.disabled = false;
+              confirmBtn.textContent = "Xác nhận đổi";
+            }
+        
+            if (descEl) {
+              var vipText = st.isVip ? " (VIP -1đ/ly)" : "";
+              descEl.innerHTML =
+                'Đang có: <strong>' + st.curPts + ' điểm</strong>' +
+                ' — đổi <strong>' + st.cups + ' ly</strong>' +
+                ' (trừ <strong>' + st.deducted + ' điểm</strong>' + vipText + ')' +
+                ' cộng <strong>' + st.addedMoney.toLocaleString("vi-VN") + ' VNĐ</strong> vào TK?';
+            }
+        
+            panel.style.display = "block";
           }
         
-          function closeModal2026() {
-            var modal = byId("modalDoiDiem2026");
-            if (modal) modal.style.display = "none";
+          function closePanel2026() {
+            var panel = byId("viewD26Panel");
+            if (panel) panel.style.display = "none";
           }
         
           function bind() {
-            var btnOpen = byId("viewDoiDiem2026Btn");
-            var btnClose = byId("btnHuyDoi2026");
-            var btnConfirm = byId("btnXacNhanDoi2026");
+            var panel = ensureInlinePanel();
+            var btnOpen = replaceWithCleanButton("viewDoiDiem2026Btn");
         
-            ensureInlineNotice();
-            applyModalButtonContrast();
-        
-            if (btnOpen && !btnOpen.dataset.bound2026) {
-              btnOpen.dataset.bound2026 = "1";
+            if (btnOpen) {
               btnOpen.addEventListener("click", function (e) {
                 e.preventDefault();
-                openModal2026();
+                e.stopImmediatePropagation();
+                if (panel && panel.style.display === "block") {
+                  closePanel2026();
+                } else {
+                  openPanel2026();
+                }
               });
             }
         
+            var btnClose = byId("viewD26CancelBtn");
             if (btnClose && !btnClose.dataset.bound2026) {
               btnClose.dataset.bound2026 = "1";
-              btnClose.addEventListener("click", closeModal2026);
+              btnClose.addEventListener("click", closePanel2026);
             }
         
+            var btnConfirm = byId("viewD26ConfirmBtn");
             if (btnConfirm && !btnConfirm.dataset.bound2026) {
               btnConfirm.dataset.bound2026 = "1";
               btnConfirm.addEventListener("click", function () {
                 var st = getCurrentCustomerState();
+                var msgEl = byId("viewD26Msg");
+                var actionsEl = byId("viewD26Actions");
+        
                 if (!st.key) {
-                  closeModal2026();
-                  showInlineNotice("⚠️ Không tìm thấy mã khách hàng.", true);
+                  if (msgEl) {
+                    msgEl.style.color = "#b71c1c";
+                    msgEl.textContent = "⚠️ Không tìm thấy mã khách hàng.";
+                  }
                   return;
                 }
                 if (st.cups <= 0) {
-                  closeModal2026();
-                  showInlineNotice("⚠️ Chưa đủ điểm để quy đổi.", true);
+                  if (msgEl) {
+                    msgEl.style.color = "#b71c1c";
+                    msgEl.textContent = "⚠️ Chưa đủ điểm để quy đổi (cần tối thiểu " + (st.isVip ? 14 : 15) + " điểm).";
+                  }
                   return;
                 }
         
@@ -382,14 +399,15 @@
                   btnConfirm.textContent = "Xác nhận đổi";
         
                   var isOk = !!(res && res.status === "SUCCESS");
-                  var msg = (res && res.message) || (isOk
-                    ? ("✅ Đổi điểm trước 2027 thành công (-" + st.deducted + " điểm, +" + st.addedMoney.toLocaleString("vi-VN") + " VNĐ).")
-                    : "Đã xử lý.");
-        
-                  closeModal2026();
-                  showInlineNotice((isOk ? "✅ " : "⚠️ ") + msg.replace(/^([✅⚠️]\s*)/, ""), !isOk);
+                  if (msgEl) {
+                    msgEl.style.color = isOk ? "#007b16" : "#b71c1c";
+                    msgEl.textContent = (res && res.message) || (isOk
+                      ? ("✅ Đổi điểm trước 2027 thành công (-" + st.deducted + " điểm, +" + st.addedMoney.toLocaleString("vi-VN") + " VNĐ).")
+                      : "⚠️ Xử lý không thành công.");
+                  }
         
                   if (isOk) {
+                    if (actionsEl) actionsEl.style.display = "none";
                     setTimeout(function () {
                       window.location.reload();
                     }, 1400);
