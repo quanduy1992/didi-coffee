@@ -334,15 +334,17 @@
                   var el = byId(balCandidates[i]);
                   if (el) { balEl = el; break; }
                 }
+                var nextBalanceText = "";
                 if (balEl) {
                   if (data.new_balance != null) {
-                    balEl.textContent = parseNumber(data.new_balance).toLocaleString("vi-VN") + " VNĐ";
+                    nextBalanceText = parseNumber(data.new_balance).toLocaleString("vi-VN") + " VNĐ";
                   } else if (data.balance != null) {
-                    balEl.textContent = parseNumber(data.balance).toLocaleString("vi-VN") + " VNĐ";
+                    nextBalanceText = parseNumber(data.balance).toLocaleString("vi-VN") + " VNĐ";
                   } else {
                     var curBal = Math.max(0, parseNumber(balEl.textContent));
-                    balEl.textContent = (curBal + addedMoney).toLocaleString("vi-VN") + " VNĐ";
+                    nextBalanceText = (curBal + addedMoney).toLocaleString("vi-VN") + " VNĐ";
                   }
+                  balEl.textContent = nextBalanceText;
                 }
             
                 var histList = byId("viewHistoryList") || byId("historyList");
@@ -350,13 +352,23 @@
                   var now = new Date();
                   var pad = function (n) { return String(n).padStart(2, "0"); };
                   var timeStr = pad(now.getHours()) + ":" + pad(now.getMinutes()) + " - " + pad(now.getDate()) + "/" + pad(now.getMonth() + 1) + "/" + now.getFullYear();
+                  var balanceNote = nextBalanceText ? (' • Còn lại: ' + nextBalanceText) : "";
+            
                   var item = document.createElement("div");
-                  item.className = "history-item";
+                  item.className = "history-item d26-history-card";
                   item.innerHTML =
-                    '<div><strong>Đổi điểm 2026 +' + addedMoney.toLocaleString("vi-VN") + ' VNĐ</strong>' +
-                    '<div style="font-size:12px;opacity:0.75;">' + timeStr + '</div></div>' +
-                    '<strong style="color:#b71c1c;">-' + deducted + ' đ</strong>';
-                  histList.insertBefore(item, histList.firstChild);
+                    '<div>' +
+                    '  <div class="d26-history-title">Đổi điểm 2026 <span style="color:#1b7f3b;">+' + addedMoney.toLocaleString("vi-VN") + ' VNĐ</span></div>' +
+                    '  <div class="d26-history-meta">' + timeStr + balanceNote + '</div>' +
+                    '</div>' +
+                    '<div class="d26-history-points">-' + deducted + ' đ</div>';
+            
+                  var firstCard = histList.querySelector(".history-item, .history-row, .tx-item") || histList.firstElementChild;
+                  if (firstCard) {
+                    histList.insertBefore(item, firstCard);
+                  } else {
+                    histList.appendChild(item);
+                  }
                 }
               }
             
