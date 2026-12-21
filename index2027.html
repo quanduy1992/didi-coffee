@@ -29,6 +29,12 @@
             <div class="view-profile-card" id="viewProfileCard">
                 <div class="view-customer-name"><span id="viewCustName">---</span> - <span class="view-customer-vnd" id="viewCustVnd">0 VNĐ</span></div>
                 <div class="view-customer-meta" id="viewCustMeta">SĐT: --- • Mã: ---</div>
+                <!-- Thêm mới: Nút Nạp tiền vào tk -->
+                <div class="view-topup-row" style="text-align: center; margin: 8px 0;">
+                  <button type="button" id="btnTopupTk" onclick="openTopupModal()" style="background: linear-gradient(135deg, #f8d26a, #f3a62b); border: 1px solid #e09119; border-radius: 20px; padding: 5px 18px; font-weight: 700; color: #4a2e00; cursor: pointer; box-shadow: 0 2px 4px rgba(0,0,0,0.12); font-size: 13px;">
+                    💳 Nạp tiền vào tk
+                  </button>
+                </div>
                 <div class="view-vip-row" id="viewVipRow">
                     <span class="view-vip-badge" id="viewCustVipBadge">👑 VIP</span>
                 </div>
@@ -37,13 +43,28 @@
                     <div class="view-points-num" id="viewCustPoints">0</div>
                     <div class="view-vip-note" id="viewVipNote">✨ Đặc quyền hội viên VIP Di Di Coffee</div>
                     <div class="view-tet-gift">Quà tết hiện tại: <span id="viewTetGiftValue">---</span></div>
-                    <div class="view-tet-gift-note" style="font-size: 13px; color: #0802ff; margin-top: 4px; text-align: center; font-style: italic;">* Quà cập nhật theo TỔNG điểm tích lũy.</div>
+                    <div class="view-tet-gift-note" style="font-size: 13px; color: #0802ff; margin-top: 4px; text-align: center; font-style: italic;">QUÀ TẾT ĐÃ CỐ ĐỊNH,<br> Ngày 20 Âm lịch kính mong Quý khách mang THẺ đến quầy để nhận quà!</div>
                 </div>
                 <a id="viewRedeemCfBtn" class="view-redeem-cf" href="">Đổi Cà Phê</a>
                 <a id="viewDanhSachBtn" class="view-redeem-cf" href="danhsach.html">Danh Sách</a>
                 <a id="viewVongQuayBtn" class="view-redeem-cf" href="vong-quay.html">Vòng Quay</a>
                 <button type="button" id="viewDoiQuaTetBtn" class="view-redeem-cf">Đổi 300 điểm = Hộp quà tết</button>
-
+                <button type="button" id="viewDoiDiem2026Btn" class="view-redeem-cf">Lưu lại điểm đổi cũ (trước 2027)</button>
+<!--đổi điểm luu lại 2026-->
+                <div id="viewD26Panel" class="view-tet-redeem-panel" style="display:none; clear:both;">
+                  <div class="view-tet-redeem-desc" id="viewD26Desc">
+                    <div>Điểm hiện tại: <strong id="d26DiemHienTai">0</strong> điểm</div>
+                    <div>Số ly có thể đổi: <strong id="d26SoLy">0</strong> ly</div>
+                    <div>Số điểm bị trừ: <strong id="d26DiemDoi">0</strong> điểm</div>
+                    <div>Ưu đãi VIP: <strong id="d26GiamVip">0</strong> điểm/ly</div>
+                    <div>Tiền cộng vào TK: <strong id="d26TienCong">0 VNĐ</strong></div>
+                  </div>
+                  <div class="view-redeem-actions" id="viewD26Actions">
+                    <button type="button" class="view-redeem-cf view-redeem-confirm" id="viewD26ConfirmBtn">Xác nhận đổi</button>
+                    <button type="button" class="view-redeem-cf view-redeem-cancel" id="viewD26CancelBtn">Hủy</button>
+                  </div>
+                  <div class="view-tet-redeem-msg" id="viewD26Msg"></div>
+                </div>
                 <div id="viewTetRedeemPanel" class="view-tet-redeem-panel">
                     <div class="view-tet-redeem-desc" id="viewTetRedeemDesc"></div>
                     <div class="view-redeem-actions" id="viewTetRedeemActions">
@@ -109,8 +130,392 @@
                 btnEl.textContent = `Đổi ${giftPts} điểm = Hộp quà tết`;
             }
         }
-
-        // --- BỔ SUNG: ĐỊNH DẠNG DÒNG BÁO TRỪ TIỀN KHI TÍCH ĐIỂM THÀNH CÔNG ---
+// === lưu điểm 2026 CẬP NHẬT: Chỉ gửi key + money + vip_discount (server tự kiểm tra điểm & tính lại) ===
+// === lưu điểm 2026 HOÀN CHỈNH (inline panel + JSONP + cập nhật DOM không reload + đồng bộ panel) ===
+            (function () {
+              var styleFix = document.getElementById("d26InlineForceStyle");
+              if (!styleFix) {
+                styleFix = document.createElement("style");
+                styleFix.id = "d26InlineForceStyle";
+                styleFix.textContent = "#modalDoiDiem2026{display:none!important;}";
+                document.head.appendChild(styleFix);
+              }
+            })();
+            
+            function d26ResolveScriptUrl(btnOpen) {
+              var cfgUrl = (typeof CONFIG !== "undefined" && CONFIG && CONFIG.SCRIPT_URL) ? CONFIG.SCRIPT_URL : "";
+              var winUrl = (
+                window.GAS_URL ||
+                window.SCRIPT_URL ||
+                window.API_URL ||
+                window.WEB_APP_URL ||
+                window.APP_SCRIPT_URL ||
+                ""
+              );
+              var attrUrl = btnOpen ? (btnOpen.dataset.api || btnOpen.getAttribute("data-url") || "") : "";
+              return String(cfgUrl || winUrl || attrUrl || "").trim();
+            }
+            
+            function d26SendJsonp(st, callback, btnOpen) {
+              var scriptUrl = d26ResolveScriptUrl(btnOpen);
+              if (!scriptUrl) {
+                callback({ status: "ERROR", message: "Thiếu CONFIG.SCRIPT_URL / GAS_URL" });
+                return;
+              }
+            
+              var cbName = "didi2026Cb_" + Date.now() + "_" + Math.floor(Math.random() * 100000);
+              var scriptTag = document.createElement("script");
+              var done = false;
+            
+              var cleanup = function () {
+                try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+                if (scriptTag.parentNode) scriptTag.parentNode.removeChild(scriptTag);
+              };
+            
+              var timer = setTimeout(function () {
+                if (done) return;
+                done = true;
+                cleanup();
+                callback({ status: "ERROR", message: "Quá thời gian phản hồi!" });
+              }, 20000);
+            
+              window[cbName] = function (res) {
+                if (done) return;
+                done = true;
+                clearTimeout(timer);
+                cleanup();
+                callback(res || { status: "ERROR", message: "Phản hồi rỗng" });
+              };
+            
+              var params = new URLSearchParams({
+                action: "doi_diem_2026",
+                key: st.key,
+                phone: st.phone || "",
+                money: String(st.tienCong),
+                vip_discount: st.isVip ? String(st.giamVip) : "0",
+                ua: navigator.userAgent || "",
+                callback: cbName,
+                t: String(Date.now())
+              });
+            
+              var sep = scriptUrl.indexOf("?") === -1 ? "?" : "&";
+              scriptTag.src = scriptUrl + sep + params.toString();
+            
+              scriptTag.onerror = function () {
+                if (done) return;
+                done = true;
+                clearTimeout(timer);
+                cleanup();
+                callback({ status: "ERROR", message: "Lỗi kết nối máy chủ!" });
+              };
+            
+              document.body.appendChild(scriptTag);
+            }
+            
+            (function initDoiDiem2026UI() {
+              function byId(id) { return document.getElementById(id); }
+            
+              function parseNumber(val) {
+                if (typeof val === "number") return isFinite(val) ? val : 0;
+                var n = Number(String(val || "").replace(/[^0-9.-]/g, ""));
+                return isFinite(n) ? n : 0;
+              }
+            
+              function replaceWithCleanButton(id) {
+                var oldBtn = byId(id);
+                if (!oldBtn || !oldBtn.parentNode) return null;
+                oldBtn.removeAttribute("onclick");
+                var cleanBtn = oldBtn.cloneNode(true);
+                oldBtn.parentNode.replaceChild(cleanBtn, oldBtn);
+                return cleanBtn;
+              }
+            
+              function ensureInlinePanel() {
+                var panel = byId("viewD26Panel");
+                if (panel) return panel;
+            
+                var anchor = byId("viewDoiDiem2026Btn");
+                var parent = (anchor && anchor.parentNode) || byId("viewProfileCard");
+                if (!parent) return null;
+            
+                panel = document.createElement("div");
+                panel.id = "viewD26Panel";
+                panel.className = "view-tet-redeem-panel";
+                panel.style.display = "none";
+                panel.style.clear = "both";
+                panel.innerHTML = [
+                  '<div class="view-tet-redeem-desc" id="viewD26Desc"></div>',
+                  '<div class="view-redeem-actions" id="viewD26Actions">',
+                  '  <button type="button" class="view-redeem-cf view-redeem-confirm" id="viewD26ConfirmBtn">Xác nhận đổi</button>',
+                  '  <button type="button" class="view-redeem-cf view-redeem-cancel" id="viewD26CancelBtn">Hủy</button>',
+                  '</div>',
+                  '<div class="view-tet-redeem-msg" id="viewD26Msg"></div>'
+                ].join("");
+            
+                if (anchor && anchor.nextSibling) {
+                  parent.insertBefore(panel, anchor.nextSibling);
+                } else {
+                  parent.appendChild(panel);
+                }
+                return panel;
+              }
+            
+              function parseFromUrlAndMeta() {
+                var params = new URLSearchParams(window.location.search || "");
+                var urlKey = (params.get("key") || params.get("code") || params.get("ma_khach") || params.get("id") || "").trim();
+                var metaText = (byId("viewCustMeta") && byId("viewCustMeta").textContent) || "";
+            
+                var metaKeyMatch = metaText.match(/M[ãa]\s*(?:KH|th[ẻe])?\s*[:\-]\s*([A-Za-z0-9_-]+)/i);
+                var metaPhoneMatch = metaText.match(/S[ĐD]T\s*[:\-]\s*([0-9.\s-]+)/i);
+            
+                return {
+                  urlKey: urlKey,
+                  metaKey: metaKeyMatch ? metaKeyMatch[1].trim() : "",
+                  metaPhone: metaPhoneMatch ? metaPhoneMatch[1].replace(/[^0-9]/g, "") : ""
+                };
+              }
+            
+              function getCurrentCustomerState() {
+                var parsed = parseFromUrlAndMeta();
+                var keyEl = byId("inputCode");
+                var phoneEl = byId("cusPhone");
+                var ptsText = (byId("viewCustPoints") && byId("viewCustPoints").textContent) || "0";
+                var curPts = Math.max(0, parseNumber(ptsText));
+                var cardEl = byId("viewProfileCard");
+                var isVip = !!(cardEl && cardEl.classList.contains("is-vip"));
+                var perCup = isVip ? 14 : 15;
+                var cups = Math.floor(curPts / perCup);
+                var deducted = cups * perCup;
+                var addedMoney = cups * 13000;
+            
+                var key = (
+                  window.__didiCurrentKey ||
+                  parsed.urlKey ||
+                  parsed.metaKey ||
+                  (keyEl && keyEl.value) ||
+                  ""
+                ).trim();
+            
+                var phone = (
+                  window.__didiCurrentPhone ||
+                  parsed.metaPhone ||
+                  (phoneEl && phoneEl.value) ||
+                  ""
+                ).trim();
+            
+                return {
+                  key: key,
+                  phone: phone,
+                  curPts: curPts,
+                  isVip: isVip,
+                  vipDiscount: isVip ? 1 : 0,
+                  giamVip: isVip ? 1 : 0,
+                  cups: cups,
+                  deducted: deducted,
+                  addedMoney: addedMoney,
+                  tienCong: addedMoney
+                };
+              }
+            
+              function updateDomWithoutReload(st, res) {
+                var data = (res && res.data) || res || {};
+                var deducted = (data.deducted_points != null) ? parseNumber(data.deducted_points) : st.deducted;
+                var addedMoney = (data.added_money != null) ? parseNumber(data.added_money) : st.addedMoney;
+                var nextPts = (data.new_points != null)
+                  ? Math.max(0, parseNumber(data.new_points))
+                  : ((data.points != null) ? Math.max(0, parseNumber(data.points)) : Math.max(0, st.curPts - deducted));
+            
+                var ptsEl = byId("viewCustPoints");
+                if (ptsEl) ptsEl.textContent = String(nextPts);
+            
+                var balCandidates = ["viewCustBalance", "viewBalance", "custBalance", "viewWalletBalance"];
+                var balEl = null;
+                for (var i = 0; i < balCandidates.length; i++) {
+                  var el = byId(balCandidates[i]);
+                  if (el) { balEl = el; break; }
+                }
+                var nextBalanceText = "";
+                if (balEl) {
+                  if (data.new_balance != null) {
+                    nextBalanceText = parseNumber(data.new_balance).toLocaleString("vi-VN") + " VNĐ";
+                  } else if (data.balance != null) {
+                    nextBalanceText = parseNumber(data.balance).toLocaleString("vi-VN") + " VNĐ";
+                  } else {
+                    var curBal = Math.max(0, parseNumber(balEl.textContent));
+                    nextBalanceText = (curBal + addedMoney).toLocaleString("vi-VN") + " VNĐ";
+                  }
+                  balEl.textContent = nextBalanceText;
+                }
+            
+                var histList = byId("viewHistoryList") || byId("historyList");
+                if (histList && addedMoney > 0) {
+                  var now = new Date();
+                  var pad = function (n) { return String(n).padStart(2, "0"); };
+                  var timeStr = pad(now.getHours()) + ":" + pad(now.getMinutes()) + " - " + pad(now.getDate()) + "/" + pad(now.getMonth() + 1) + "/" + now.getFullYear();
+                  var balanceNote = nextBalanceText ? (' • Còn lại: ' + nextBalanceText) : "";
+            
+                  var item = document.createElement("div");
+                  item.className = "history-item d26-history-card";
+                  item.innerHTML =
+                    '<div>' +
+                    '  <div class="d26-history-title">Đổi điểm 2026 <span style="color:#1b7f3b;">+' + addedMoney.toLocaleString("vi-VN") + ' VNĐ</span></div>' +
+                    '  <div class="d26-history-meta">' + timeStr + balanceNote + '</div>' +
+                    '</div>' +
+                    '<div class="d26-history-points">-' + deducted + ' đ</div>';
+            
+                  var firstCard = histList.querySelector(".history-item, .history-row, .tx-item") || histList.firstElementChild;
+                  if (firstCard) {
+                    histList.insertBefore(item, firstCard);
+                  } else {
+                    histList.appendChild(item);
+                  }
+                }
+              }
+            
+              function hideOtherPanels() {
+                var tet = byId("viewTetRedeemPanel");
+                var cf = byId("viewRedeemPanel");
+                if (tet) tet.style.display = "none";
+                if (cf) cf.style.display = "none";
+              }
+            
+              function openPanel2026() {
+                hideOtherPanels();
+                var panel = ensureInlinePanel();
+                if (!panel) return;
+            
+                var st = getCurrentCustomerState();
+                var descEl = byId("viewD26Desc");
+                var msgEl = byId("viewD26Msg");
+                var actionsEl = byId("viewD26Actions");
+                var confirmBtn = byId("viewD26ConfirmBtn");
+            
+                if (msgEl) {
+                  msgEl.textContent = "";
+                  msgEl.style.color = "#5c2415";
+                }
+                if (actionsEl) actionsEl.style.display = "flex";
+                if (confirmBtn) {
+                  confirmBtn.disabled = false;
+                  confirmBtn.textContent = "Xác nhận đổi";
+                }
+            
+                if (descEl) {
+                  var vipLabel = st.isVip ? "VIP (-1 điểm/ly)" : "Thường (15 điểm/ly)";
+                  descEl.innerHTML = [
+                    '<div class="view-d26-row"><span>Điểm hiện tại:</span><strong>' + st.curPts + ' điểm</strong></div>',
+                    '<div class="view-d26-row"><span>Số ly có thể đổi:</span><strong>' + st.cups + ' ly</strong></div>',
+                    '<div class="view-d26-row"><span>Số điểm bị trừ:</span><strong>' + st.deducted + ' điểm</strong></div>',
+                    '<div class="view-d26-row"><span>Mức áp dụng:</span><strong>' + vipLabel + '</strong></div>',
+                    '<div class="view-d26-row"><span>Tiền cộng vào TK:</span><strong>' + st.addedMoney.toLocaleString("vi-VN") + ' VNĐ</strong></div>'
+                  ].join("");
+                }
+            
+                panel.style.display = "block";
+              }
+            
+              function closePanel2026() {
+                var panel = byId("viewD26Panel");
+                if (panel) panel.style.display = "none";
+              }
+            
+              function bind() {
+                var panel = ensureInlinePanel();
+                var btnOpen = replaceWithCleanButton("viewDoiDiem2026Btn");
+            
+                if (btnOpen) {
+                  btnOpen.addEventListener("click", function (e) {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    if (panel && panel.style.display === "block") {
+                      closePanel2026();
+                    } else {
+                      openPanel2026();
+                    }
+                  });
+                }
+            
+                var btnClose = byId("viewD26CancelBtn");
+                if (btnClose && !btnClose.dataset.bound2026) {
+                  btnClose.dataset.bound2026 = "1";
+                  btnClose.addEventListener("click", closePanel2026);
+                }
+            
+                var btnConfirm = byId("viewD26ConfirmBtn");
+                if (btnConfirm && !btnConfirm.dataset.bound2026) {
+                  btnConfirm.dataset.bound2026 = "1";
+                  btnConfirm.addEventListener("click", function () {
+                    var st = getCurrentCustomerState();
+                    var msgEl = byId("viewD26Msg");
+                    var actionsEl = byId("viewD26Actions");
+            
+                    if (!st.key) {
+                      if (msgEl) {
+                        msgEl.style.color = "#b71c1c";
+                        msgEl.textContent = "⚠️ Không tìm thấy mã khách hàng.";
+                      }
+                      return;
+                    }
+                    if (st.cups <= 0) {
+                      if (msgEl) {
+                        msgEl.style.color = "#b71c1c";
+                        msgEl.textContent = "⚠️ Chưa đủ điểm để quy đổi (cần tối thiểu " + (st.isVip ? 14 : 15) + " điểm).";
+                      }
+                      return;
+                    }
+            
+                    btnConfirm.disabled = true;
+                    btnConfirm.textContent = "Đang xử lý...";
+            
+                    d26SendJsonp(st, function (res) {
+                      btnConfirm.disabled = false;
+                      btnConfirm.textContent = "Xác nhận đổi";
+            
+                      var isOk = !!(res && res.status === "SUCCESS");
+                      if (msgEl) {
+                        msgEl.style.color = isOk ? "#007b16" : "#b71c1c";
+                        msgEl.textContent = (res && res.message) || (isOk
+                          ? ("✅ Đổi điểm trước 2027 thành công (-" + st.deducted + " điểm, +" + st.addedMoney.toLocaleString("vi-VN") + " VNĐ).")
+                          : "⚠️ Xử lý không thành công.");
+                      }
+            
+                      if (isOk) {
+                        if (actionsEl) actionsEl.style.display = "none";
+                        updateDomWithoutReload(st, res);
+                      }
+                    }, btnOpen);
+                  });
+                }
+              }
+            
+              if (document.readyState === "loading") {
+                document.addEventListener("DOMContentLoaded", bind);
+              } else {
+                bind();
+              }
+            })();
+            
+            (function syncD26WithOtherPanels() {
+              function hideD26() {
+                var p = document.getElementById("viewD26Panel");
+                if (p) p.style.display = "none";
+              }
+            
+              document.addEventListener("click", function (e) {
+                var t = e.target && e.target.closest ? e.target.closest("button, [role='button']") : null;
+                if (!t) return;
+                var id = t.id || "";
+                if (id === "viewDoiDiem2026Btn") return;
+                if (
+                  id === "viewTetRedeemBtn" ||
+                  id === "viewRedeemCfBtn" ||
+                  /300|quà tết|đổi cà phê|đổi cf/i.test((t.textContent || "").trim())
+                ) {
+                  hideD26();
+                }
+              }, true);
+            })();
+// --- BỔ SUNG: ĐỊNH DẠNG DÒNG BÁO TRỪ TIỀN KHI TÍCH ĐIỂM THÀNH CÔNG ---
         function formatScanDeductLabel(resData) {
             if (!resData || typeof resData !== "object") return "Đã - 0 VNĐ";
             const payMode = String(resData.pay_mode || resData.payMode || "").toUpperCase();
@@ -348,18 +753,27 @@
                     const timeText = item.time || '';
                     const isNapItem = /nạp|nap/i.test(noteText + " " + (item.status || ""));
 
-                    let rawMoneyNum = 0;
+                    // Nhận trực tiếp số tiền nạp/trừ từ item.money (vd: -13000 hoặc +500000)
+                    let moneyNum = 0;
                     if (item && item.money !== undefined && item.money !== null && item.money !== "") {
-                        rawMoneyNum = Math.abs(Number(String(item.money).replace(/[^\d.-]/g, "")) || 0);
+                        moneyNum = Number(item.money) || 0;
                     } else if (item && item.moneyText) {
-                        rawMoneyNum = Math.abs(Number(String(item.moneyText).replace(/[^\d.-]/g, "")) || 0);
+                        moneyNum = Number(String(item.moneyText).replace(/[^\d.-]/g, "")) || 0;
                     }
+                    const absMoneyNum = Math.abs(moneyNum);
 
                     const itemMoneyText = isNapItem
-                        ? ("+" + rawMoneyNum.toLocaleString("vi-VN") + " VNĐ")
-                        : ("-" + rawMoneyNum.toLocaleString("vi-VN") + " VNĐ");
+                        ? ("+" + absMoneyNum.toLocaleString("vi-VN") + " VNĐ")
+                        : ("-" + absMoneyNum.toLocaleString("vi-VN") + " VNĐ");
 
-                    const moneyColor = isNapItem ? "#007b16" : (rawMoneyNum > 0 ? "#b71c1c" : "#6d4c41");
+                    const moneyColor = isNapItem ? "#007b16" : (absMoneyNum > 0 ? "#b71c1c" : "#6d4c41");
+
+                    // Nhận trực tiếp số tiền còn lại theo lịch sử từ item.remainingMoney (nếu có)
+                    const hasRemaining = (item && item.remainingMoney !== undefined && item.remainingMoney !== null && item.remainingMoney !== "");
+                    const remainingNum = hasRemaining ? Math.abs(Number(item.remainingMoney) || 0) : 0;
+                    const remainingHtml = hasRemaining
+                        ? ` • <span style="color:#0d47a1;font-weight:700;">Còn lại: ${remainingNum.toLocaleString("vi-VN")} VNĐ</span>`
+                        : "";
 
                     li.innerHTML = `
                         <div>
@@ -367,7 +781,7 @@
                                 <span>${noteText}</span>
                                 <span class="view-history-money" style="font-size:12px;font-weight:700;color:${moneyColor};">${itemMoneyText}</span>
                             </div>
-                            <div class="view-history-time">${timeText}</div>
+                            <div class="view-history-time">${timeText}${remainingHtml}</div>
                         </div>
                         <div class="view-history-delta ${isPlus ? '' : 'minus'}">${signText} đ</div>
                     `;
@@ -410,6 +824,9 @@
                 <div class="success-box">
                     <div>✅ TÍCH ĐIỂM THÀNH CÔNG!</div>
                     <div style="margin-top:4px;font-weight:700;">${name}${code ? " (" + code + ")" : ""}</div>
+                    <div id="scanItemsBox" style="display:none; margin-top:6px; font-size:15px; color:#0d47a1;">
+                      🍹<strong id="scanItemsText"></strong>🍹
+                    </div>
                     ${added > 0 ? `<div style="margin-top:4px;font-weight:800;color:#007b16;">Đã cộng: +${added} điểm</div>` : ""}
                     <div style="margin-top:4px;font-weight:800;color:#b71c1c;">${deductLabel}</div>
                     <div style="margin-top:2px;font-weight:800;color:#0d47a1;">Số dư TK còn lại: ${remainVndText}</div>
@@ -419,6 +836,22 @@
                     <button type="button" class="view-card-btn" onclick="window.location.reload()">Xem điểm tích lũy</button>
                 </div>
             `;
+
+            // Phần thêm mới: điền tên món từ resData vào #scanItemsText
+            const tenMon = (resData && (resData.items || resData.order_items || resData.menu_names))
+                ? String(resData.items || resData.order_items || resData.menu_names).trim()
+                : "";
+            const itemsBox = document.getElementById('scanItemsBox');
+            const itemsTextEl = document.getElementById('scanItemsText');
+            if (itemsBox && itemsTextEl) {
+                if (tenMon) {
+                    itemsTextEl.textContent = tenMon;
+                    itemsBox.style.display = 'block';
+                } else {
+                    itemsTextEl.textContent = '';
+                    itemsBox.style.display = 'none';
+                }
+            }
         }
 
         function switchToFormMode() {
@@ -1205,6 +1638,315 @@
                 });
             }
         })();
+        // --- CẤU HÌNH NẠP TIỀN VÀO TÀI KHOẢN (LẤY TRỰC TIẾP TỪ CONFIG) ---
+        const _BASE_CFG_ = (typeof CONFIG !== "undefined" && CONFIG) ? CONFIG : {};
+        
+        const TOPUP_CONFIG = {
+          bankBin: String(_BASE_CFG_.BANK_BIN || "970422").trim(),
+          bankName: String(_BASE_CFG_.BANK_NAME || "MB Bank").trim(),
+          bankAcc: String(_BASE_CFG_.SO_TK || "").trim(),
+          bankHolder: String(_BASE_CFG_.NAME_TK || "").trim(),
+          scriptUrl: String(_BASE_CFG_.SCRIPT_URL || "").trim()
+        };
+        
+        function _parseVndNumber_(text) {
+          const digits = String(text || "").replace(/[^0-9]/g, "");
+          return digits ? Number(digits) : 0;
+        }
+        
+        function _formatVnd_(num) {
+          const n = Math.max(0, Number(num) || 0);
+          return n.toLocaleString("vi-VN") + " VNĐ";
+        }
+        
+        function _slugNoAccent_(str) {
+          return String(str || "")
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .replace(/đ/g, "d")
+            .replace(/Đ/g, "D")
+            .replace(/[^a-zA-Z0-9\s-]/g, " ")
+            .trim();
+        }
+        
+        function _getCurrentCardInfo_() {
+          const rawName = document.getElementById("viewCustName") ? document.getElementById("viewCustName").textContent.trim() : "";
+          const rawVndText = document.getElementById("viewCustVnd") ? document.getElementById("viewCustVnd").textContent.trim() : "0";
+          const rawMeta = document.getElementById("viewCustMeta") ? document.getElementById("viewCustMeta").textContent.trim() : "";
+        
+          const codeMatch = rawMeta.match(/M[ãa]\s*(?:KH)?\s*[:\-]?\s*([A-Za-z0-9_-]+)/i);
+          const phoneMatch = rawMeta.match(/S[ĐD]T\s*[:\-]?\s*([0-9+\s.-]+)/i);
+        
+          const code = codeMatch ? codeMatch[1].trim().toUpperCase() : "KHACH";
+          const phone = phoneMatch ? phoneMatch[1].replace(/[^0-9]/g, "") : "";
+          const currentVnd = _parseVndNumber_(rawVndText);
+        
+          return {
+            name: rawName || ("Khách " + code),
+            code: code,
+            phone: phone,
+            currentVnd: currentVnd
+          };
+        }
+        
+        function _buildTopupMemo_(code, name) {
+          const info = _getCurrentCardInfo_();
+          const rawName = (name !== undefined && name !== null && String(name).trim() !== "")
+            ? String(name)
+            : (info.name || code || "KHACH");
+          const cleanName = _slugNoAccent_(rawName)
+            .replace(/[^A-Za-z0-9\s]/g, " ")
+            .replace(/\s+/g, " ")
+            .trim()
+            .toUpperCase();
+        
+          return cleanName ? (cleanName + " CK") : "KHACH CK";
+        }
+        //hàm bảng nạp tiền
+        function _updateTopupQrAndPreview_() {
+          const info = _getCurrentCardInfo_();
+          const inputEl = document.getElementById("topupAmountInput");
+          const amt = Math.max(0, Number(inputEl ? inputEl.value : 0) || 0);
+          const memo = _buildTopupMemo_(info.code);
+        
+          const curEl = document.getElementById("topupCurBalance");
+          const nextEl = document.getElementById("topupNextBalance");
+          const memoEl = document.getElementById("topupMemoText");
+          if (curEl) {
+            curEl.textContent = _formatVnd_(info.currentVnd);
+            curEl.style.color = "#3e2723";
+          }
+          if (nextEl) {
+            nextEl.textContent = _formatVnd_(info.currentVnd + amt);
+            nextEl.style.color = "#8b0000";
+          }
+          if (memoEl) memoEl.textContent = memo;
+        
+          document.querySelectorAll(".topup-preset-btn").forEach(function (btn) {
+            const pAmt = Number(btn.getAttribute("data-amt")) || 0;
+            const active = pAmt === amt;
+            btn.style.background = active ? "#f8d26a" : "#fff";
+            btn.style.borderColor = active ? "#b71c1c" : "#d9a441";
+            btn.style.color = active ? "#8b0000" : "#3e2723";
+            btn.style.fontWeight = "700";
+          });
+        
+          const qrImg = document.getElementById("topupQrImg");
+          if (qrImg) {
+            const baseQr = "https://img.vietqr.io/image/" +
+              encodeURIComponent(TOPUP_CONFIG.bankBin) + "-" +
+              encodeURIComponent(TOPUP_CONFIG.bankAcc) + "-compact2.svg";
+            const query = [];
+            if (amt > 0) query.push("amount=" + encodeURIComponent(amt));
+            if (memo) query.push("addInfo=" + encodeURIComponent(memo));
+            if (TOPUP_CONFIG.bankHolder) query.push("accountName=" + encodeURIComponent(_slugNoAccent_(TOPUP_CONFIG.bankHolder)));
+            qrImg.src = baseQr + (query.length ? ("?" + query.join("&")) : "");
+          }
+        }
+        
+        function openTopupModal() {
+          const modal = document.getElementById("topupModal");
+          if (!modal) return;
+        
+          const info = _getCurrentCardInfo_();
+          const nameEl = document.getElementById("topupCustName");
+          const codeEl = document.getElementById("topupCustCode");
+          const bankNameEl = document.getElementById("topupBankName");
+          const bankAccEl = document.getElementById("topupBankAcc");
+          const bankHolderEl = document.getElementById("topupBankHolder");
+        
+          if (nameEl) nameEl.textContent = info.name;
+          if (codeEl) codeEl.textContent = info.code;
+          if (bankNameEl) bankNameEl.textContent = TOPUP_CONFIG.bankName;
+          if (bankAccEl) bankAccEl.textContent = TOPUP_CONFIG.bankAcc;
+          if (bankHolderEl) bankHolderEl.textContent = TOPUP_CONFIG.bankHolder;
+        
+          const statusEl = document.getElementById("topupStatusMsg");
+          if (statusEl) {
+            statusEl.style.display = "none";
+            statusEl.textContent = "";
+          }
+        
+          _updateTopupQrAndPreview_();
+          modal.style.display = "flex";
+        }
+        
+        function closeTopupModal() {
+          const modal = document.getElementById("topupModal");
+          if (modal) modal.style.display = "none";
+        }
+        
+        function selectTopupAmount(amt) {
+          const inputEl = document.getElementById("topupAmountInput");
+          if (inputEl) inputEl.value = amt;
+          _updateTopupQrAndPreview_();
+        }
+        
+        function onTopupAmountChange() {
+          _updateTopupQrAndPreview_();
+        }
+        
+        function copyTopupMemo() {
+          const memoEl = document.getElementById("topupMemoText");
+          const memo = memoEl ? memoEl.textContent.trim() : "";
+          if (!memo) return;
+        
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(memo).catch(function () {});
+          }
+          const statusEl = document.getElementById("topupStatusMsg");
+          if (statusEl) {
+            statusEl.style.display = "block";
+            statusEl.style.background = "#e8f5e9";
+            statusEl.style.color = "#1b5e20";
+            statusEl.textContent = "Đã sao chép nội dung CK: " + memo;
+          }
+        }
+        
+        function submitTopupRequest() {
+          const info = _getCurrentCardInfo_();
+          const inputEl = document.getElementById("topupAmountInput");
+          const amt = Number(inputEl ? inputEl.value : 0) || 0;
+          const memo = _buildTopupMemo_(info.code);
+          const statusEl = document.getElementById("topupStatusMsg");
+          const submitBtn = document.querySelector("#topupModal button[onclick*='submitTopupRequest']");
+        
+          if (amt < 10000) {
+            if (statusEl) {
+              statusEl.style.display = "block";
+              statusEl.style.background = "#ffebee";
+              statusEl.style.color = "#b71c1c";
+              statusEl.textContent = "Vui lòng chọn hoặc nhập số tiền nạp tối thiểu 10.000 VNĐ.";
+            }
+            return;
+          }
+        
+          if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.dataset.origText = submitBtn.dataset.origText || submitBtn.textContent;
+            submitBtn.textContent = "✅ Đã hoàn tất";
+            submitBtn.style.opacity = "0.75";
+          }
+        
+          if (TOPUP_CONFIG.scriptUrl) {
+            const params = new URLSearchParams({
+              action: "topup_request",
+              key: info.code,
+              name: info.name,
+              phone: info.phone,
+              amount: String(amt),
+              memo: memo,
+              current_vnd: String(info.currentVnd)
+            });
+            fetch(TOPUP_CONFIG.scriptUrl + "?" + params.toString(), { mode: "no-cors" }).catch(function () {});
+          }
+        
+          const finalMsg = "✅ Đã hoàn tất. Tiền sẽ được đối soát và cộng vào tk của bạn.";
+        
+          closeTopupModal();
+        
+          if (submitBtn) {
+            submitBtn.disabled = false;
+            submitBtn.textContent = submitBtn.dataset.origText || submitBtn.textContent;
+            submitBtn.style.opacity = "";
+          }
+        
+          if (typeof showToast === "function") {
+            showToast(finalMsg);
+          } else {
+            let toast = document.getElementById("didiTopupToast");
+            if (!toast) {
+              toast = document.createElement("div");
+              toast.id = "didiTopupToast";
+              toast.style.position = "fixed";
+              toast.style.left = "50%";
+              toast.style.top = "50%";
+              toast.style.transform = "translate(-50%, -50%)";
+              toast.style.zIndex = "99999";
+              toast.style.maxWidth = "88vw";
+              toast.style.padding = "16px 22px";
+              toast.style.borderRadius = "14px";
+              toast.style.background = "#1b5e20";
+              toast.style.color = "#fff";
+              toast.style.fontWeight = "700";
+              toast.style.fontSize = "15px";
+              toast.style.lineHeight = "1.45";
+              toast.style.boxShadow = "0 10px 28px rgba(0,0,0,0.35)";
+              toast.style.textAlign = "center";
+              toast.style.pointerEvents = "none";
+              document.body.appendChild(toast);
+            }
+            toast.textContent = finalMsg;
+            toast.style.transition = "none";
+            toast.style.display = "block";
+            toast.style.opacity = "1";
+        
+            if (window._didiTopupToastTimer_) {
+              clearTimeout(window._didiTopupToastTimer_);
+            }
+            window._didiTopupToastTimer_ = setTimeout(function () {
+              toast.style.transition = "opacity 0.25s ease";
+              toast.style.opacity = "0";
+              setTimeout(function () {
+                toast.style.display = "none";
+              }, 250);
+            }, 10000);
+          }
+        }
     </script>
+    <!-- Thêm mới: Khung popup Nạp tiền vào tk -->
+    <div id="topupModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:9999; align-items:center; justify-content:center; padding:12px;">
+      <div style="background:#fffdf7; border:2px solid #e6b85c; border-radius:16px; width:100%; max-width:390px; max-height:92vh; overflow-y:auto; padding:16px; box-shadow:0 10px 28px rgba(0,0,0,0.25); font-family:inherit; color:#3b1d08;">
+        <div style="display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid #f0dfb8; padding-bottom:8px; margin-bottom:10px;">
+          <div style="font-weight:800; font-size:16px; color:#8e1600;">💳 NẠP TIỀN VÀO TÀI KHOẢN</div>
+          <button type="button" onclick="closeTopupModal()" style="background:#f5e6c4; border:none; border-radius:8px; width:28px; height:28px; font-weight:bold; cursor:pointer; color:#5c2d0c;">✕</button>
+        </div>
+    
+        <!-- Thông tin khách & số dư hiện tại -->
+        <div style="background:#fff4d6; border-radius:10px; padding:10px; font-size:13px; margin-bottom:10px; line-height:1.5;">
+          <div>Khách: <strong id="topupCustName">---</strong> (<strong id="topupCustCode">---</strong>)</div>
+          <div>Số dư hiện tại: <strong id="topupCurBalance" style="color:#0d47a1;">0 VNĐ</strong></div>
+          <div>Sau khi nạp (dự kiến): <strong id="topupNextBalance" style="color:#007b16;">0 VNĐ</strong></div>
+        </div>
+    
+        <!-- Chọn mệnh giá nhanh -->
+        <div style="font-size:12px; font-weight:700; margin-bottom:6px;">Chọn nhanh số tiền:</div>
+        <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:8px;">
+          <button type="button" class="topup-preset-btn" data-amt="50000" onclick="selectTopupAmount(50000)" style="padding:7px 4px; border-radius:8px; border:1px solid #d9a441; background:#fff; font-weight:700; font-size:12px; cursor:pointer;">50k</button>
+          <button type="button" class="topup-preset-btn" data-amt="100000" onclick="selectTopupAmount(100000)" style="padding:7px 4px; border-radius:8px; border:1px solid #d9a441; background:#fff; font-weight:700; font-size:12px; cursor:pointer;">100k</button>
+          <button type="button" class="topup-preset-btn" data-amt="200000" onclick="selectTopupAmount(200000)" style="padding:7px 4px; border-radius:8px; border:1px solid #d9a441; background:#fff; font-weight:700; font-size:12px; cursor:pointer;">200k</button>
+          <button type="button" class="topup-preset-btn" data-amt="500000" onclick="selectTopupAmount(500000)" style="padding:7px 4px; border-radius:8px; border:1px solid #d9a441; background:#fff; font-weight:700; font-size:12px; cursor:pointer;">500k</button>
+        </div>
+    
+        <!-- Nhập số tiền khác -->
+        <div style="margin-bottom:10px;">
+          <label for="topupAmountInput" style="display:block; font-size:12px; font-weight:700; margin-bottom:4px;">Hoặc nhập số tiền (VNĐ):</label>
+          <input type="number" id="topupAmountInput" min="10000" step="1000" value="100000" oninput="onTopupAmountChange()" style="width:100%; box-sizing:border-box; padding:8px 10px; border:1px solid #c99a3c; border-radius:8px; font-size:14px; font-weight:700;" />
+        </div>
+    
+        <!-- Thông tin chuyển khoản & nội dung -->
+        <div style="background:#f9f9f9; border:1px dashed #c7b28a; border-radius:10px; padding:10px; font-size:12px; margin-bottom:10px; line-height:1.55;">
+          <div>Ngân hàng: <strong id="topupBankName">MB Bank</strong> • STK: <strong id="topupBankAcc">0000000000</strong></div>
+          <div>Chủ TK: <strong id="topupBankHolder">DI DI COFFEE</strong></div>
+          <div style="margin-top:4px; display:flex; align-items:center; justify-content:space-between; gap:6px; background:#fff; padding:6px 8px; border-radius:6px; border:1px solid #e2d5b5;">
+            <div>Nội dung CK: <strong id="topupMemoText" style="color:#990900;">NAP KHACH</strong></div>
+            <button type="button" onclick="copyTopupMemo()" style="background:#8e1600; color:#fff; border:none; border-radius:6px; padding:4px 8px; font-size:11px; font-weight:700; cursor:pointer;">Copy</button>
+          </div>
+        </div>
+    
+        <!-- QR VietQR động -->
+        <div style="text-align:center; margin-bottom:10px;">
+          <img id="topupQrImg" src="" alt="QR chuyển khoản" style="width:185px; height:185px; object-fit:contain; border-radius:10px; border:1px solid #ead7b0; background:#fff; padding:4px;" />
+          <div style="font-size:11px; color:#6d4c3d; margin-top:4px;">Quét QR bằng app ngân hàng để tự điền số tiền & nội dung</div>
+        </div>
+    
+        <!-- Nút báo đã chuyển -->
+        <button type="button" id="btnSubmitTopup" onclick="submitTopupRequest()" style="width:100%; padding:10px; border:none; border-radius:10px; background:linear-gradient(135deg, #b71c1c, #8e1600); color:#fff; font-weight:800; font-size:14px; cursor:pointer;">
+          ✅ Tôi đã chuyển khoản — Báo quầy xác nhận
+        </button>
+    
+        <div id="topupStatusMsg" style="display:none; margin-top:8px; padding:8px; border-radius:8px; font-size:12px; font-weight:600;"></div>
+      </div>
+    </div>
 </body>
 </html>
