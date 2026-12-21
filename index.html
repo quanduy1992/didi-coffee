@@ -389,12 +389,14 @@
                 }
             
                 if (descEl) {
-                  var vipText = st.isVip ? " (VIP -1đ/ly)" : "";
-                  descEl.innerHTML =
-                    'Đang có: <strong>' + st.curPts + ' điểm</strong>' +
-                    ' — đổi <strong>' + st.cups + ' ly</strong>' +
-                    ' (trừ <strong>' + st.deducted + ' điểm</strong>' + vipText + ')' +
-                    ' cộng <strong>' + st.addedMoney.toLocaleString("vi-VN") + ' VNĐ</strong> vào TK?';
+                  var vipLabel = st.isVip ? "VIP (-1 điểm/ly)" : "Thường (15 điểm/ly)";
+                  descEl.innerHTML = [
+                    '<div class="view-d26-row"><span>Điểm hiện tại:</span><strong>' + st.curPts + ' điểm</strong></div>',
+                    '<div class="view-d26-row"><span>Số ly có thể đổi:</span><strong>' + st.cups + ' ly</strong></div>',
+                    '<div class="view-d26-row"><span>Số điểm bị trừ:</span><strong>' + st.deducted + ' điểm</strong></div>',
+                    '<div class="view-d26-row"><span>Mức áp dụng:</span><strong>' + vipLabel + '</strong></div>',
+                    '<div class="view-d26-row"><span>Tiền cộng vào TK:</span><strong>' + st.addedMoney.toLocaleString("vi-VN") + ' VNĐ</strong></div>'
+                  ].join("");
                 }
             
                 panel.style.display = "block";
