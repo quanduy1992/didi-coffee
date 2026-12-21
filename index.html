@@ -207,6 +207,23 @@
     (function initDoiDiem2026UI() {
       function byId(id) { return document.getElementById(id); }
     
+      function applyModalButtonContrast() {
+        var btnClose = byId("btnHuyDoi2026");
+        var btnConfirm = byId("btnXacNhanDoi2026");
+        if (btnClose) {
+          btnClose.style.setProperty("background", "#e5e7eb", "important");
+          btnClose.style.setProperty("color", "#111111", "important");
+          btnClose.style.setProperty("border", "1px solid #9ca3af", "important");
+          btnClose.style.setProperty("opacity", "1", "important");
+        }
+        if (btnConfirm) {
+          btnConfirm.style.setProperty("background", "#b71c1c", "important");
+          btnConfirm.style.setProperty("color", "#fff8e1", "important");
+          btnConfirm.style.setProperty("border", "1px solid #ffd54f", "important");
+          btnConfirm.style.setProperty("opacity", "1", "important");
+        }
+      }
+    
       function parseFromUrlAndMeta() {
         var params = new URLSearchParams(window.location.search || "");
         var urlKey = (params.get("key") || params.get("code") || params.get("ma_khach") || params.get("id") || "").trim();
@@ -273,6 +290,7 @@
         if (byId("d26DiemDoi")) byId("d26DiemDoi").textContent = st.deducted;
         if (byId("d26GiamVip")) byId("d26GiamVip").textContent = st.vipDiscount;
         if (byId("d26TienCong")) byId("d26TienCong").textContent = st.addedMoney.toLocaleString("vi-VN") + " VNĐ";
+        applyModalButtonContrast();
         modal.style.display = "flex";
       }
     
@@ -285,6 +303,8 @@
         var btnOpen = byId("viewDoiDiem2026Btn");
         var btnClose = byId("btnHuyDoi2026");
         var btnConfirm = byId("btnXacNhanDoi2026");
+    
+        applyModalButtonContrast();
     
         if (btnOpen && !btnOpen.dataset.bound2026) {
           btnOpen.dataset.bound2026 = "1";
@@ -322,7 +342,7 @@
               alert((res && res.message) || "Đã xử lý.");
               if (res && res.status === "SUCCESS") {
                 closeModal2026();
-                if (typeof handleVerify === "function") handleVerify();
+                window.location.reload();
               }
             }, btnOpen);
           });
