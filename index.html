@@ -133,56 +133,168 @@
             }
         }
 // === lưu điểm 2026 CẬP NHẬT: Chỉ gửi key + money + vip_discount (server tự kiểm tra điểm & tính lại) ===
-            function d26SendJsonp(st, callback) {
-              if (!CONFIG || !CONFIG.SCRIPT_URL) {
-                callback({ status: "ERROR", message: "Thiếu CONFIG.SCRIPT_URL" });
-                return;
-              }
-            
-              const cbName = "didi2026Cb_" + Date.now() + "_" + Math.floor(Math.random() * 100000);
-              const scriptTag = document.createElement("script");
-              let done = false;
-            
-              const cleanup = function () {
-                try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
-                if (scriptTag.parentNode) scriptTag.parentNode.removeChild(scriptTag);
-              };
-            
-              const timer = setTimeout(function () {
-                if (done) return;
-                done = true;
-                cleanup();
-                callback({ status: "ERROR", message: "Quá thời gian phản hồi!" });
-              }, 20000);
-            
-              window[cbName] = function (res) {
-                if (done) return;
-                done = true;
-                clearTimeout(timer);
-                cleanup();
-                callback(res || { status: "ERROR", message: "Phản hồi rỗng" });
-              };
-            
-              const params = new URLSearchParams({
-                action: "doi_diem_2026",
-                key: st.key,
-                money: String(st.tienCong),
-                vip_discount: st.isVip ? String(st.giamVip) : "0",
-                callback: cbName,
-                t: String(Date.now())
+        function d26SendJsonp(st, callback) {
+          if (!CONFIG || !CONFIG.SCRIPT_URL) {
+            callback({ status: "ERROR", message: "Thiếu CONFIG.SCRIPT_URL" });
+            return;
+          }
+        
+          const cbName = "didi2026Cb_" + Date.now() + "_" + Math.floor(Math.random() * 100000);
+          const scriptTag = document.createElement("script");
+          let done = false;
+        
+          const cleanup = function () {
+            try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+            if (scriptTag.parentNode) scriptTag.parentNode.removeChild(scriptTag);
+          };
+        
+          const timer = setTimeout(function () {
+            if (done) return;
+            done = true;
+            cleanup();
+            callback({ status: "ERROR", message: "Quá thời gian phản hồi!" });
+          }, 20000);
+        
+          window[cbName] = function (res) {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            cleanup();
+            callback(res || { status: "ERROR", message: "Phản hồi rỗng" });
+          };
+        
+          const params = new URLSearchParams({
+            action: "doi_diem_2026",
+            key: st.key,
+            money: String(st.tienCong),
+            vip_discount: st.isVip ? String(st.giamVip) : "0",
+            callback: cbName,
+            t: String(Date.now())
+          });
+        
+          scriptTag.src = CONFIG.SCRIPT_URL + "?" + params.toString();
+          scriptTag.onerror = function () {
+            if (done) return;
+            done = true;
+            clearTimeout(timer);
+            cleanup();
+            callback({ status: "ERROR", message: "Lỗi kết nối máy chủ!" });
+          };
+          document.body.appendChild(scriptTag);
+        }
+        (function initDoiDiem2026UI() {
+          function byId(id) { return document.getElementById(id); }
+        
+          function getCurrentCustomerState() {
+            var keyEl = byId("inputCode");
+            var phoneEl = byId("cusPhone");
+            var ptsText = (byId("viewCustPoints") && byId("viewCustPoints").textContent) || "0";
+            var curPts = Math.max(0, Number(String(ptsText).replace(/[^0-9.-]/g, "")) || 0);
+            var cardEl = byId("viewProfileCard");
+            var isVip = !!(cardEl && cardEl.classList.contains("is-vip"));
+            var perCup = isVip ? 14 : 15;
+            var cups = Math.floor(curPts / perCup);
+            var deducted = cups * perCup;
+            var addedMoney = cups * 13000;
+            return {
+              key: (window.__didiCurrentKey || (keyEl && keyEl.value) || "").trim(),
+              phone: (window.__didiCurrentPhone || (phoneEl && phoneEl.value) || "").trim(),
+              curPts: curPts,
+              isVip: isVip,
+              vipDiscount: isVip ? 1 : 0,
+              cups: cups,
+              deducted: deducted,
+              addedMoney: addedMoney
+            };
+          }
+        
+          function openModal2026() {
+            var modal = byId("modalDoiDiem2026");
+            if (!modal) return;
+            var st = getCurrentCustomerState();
+            if (byId("d26DiemHienTai")) byId("d26DiemHienTai").textContent = st.curPts;
+            if (byId("d26SoLy")) byId("d26SoLy").textContent = st.cups;
+            if (byId("d26DiemDoi")) byId("d26DiemDoi").textContent = st.deducted;
+            if (byId("d26GiamVip")) byId("d26GiamVip").textContent = st.vipDiscount;
+            if (byId("d26TienCong")) byId("d26TienCong").textContent = st.addedMoney.toLocaleString("vi-VN") + " VNĐ";
+            modal.style.display = "flex";
+          }
+        
+          function closeModal2026() {
+            var modal = byId("modalDoiDiem2026");
+            if (modal) modal.style.display = "none";
+          }
+        
+          function bind() {
+            var btnOpen = byId("viewDoiDiem2026Btn");
+            var btnClose = byId("btnHuyDoi2026");
+            var btnConfirm = byId("btnXacNhanDoi2026");
+        
+            if (btnOpen && !btnOpen.dataset.bound2026) {
+              btnOpen.dataset.bound2026 = "1";
+              btnOpen.addEventListener("click", function (e) {
+                e.preventDefault();
+                openModal2026();
               });
-            
-              scriptTag.src = CONFIG.SCRIPT_URL + "?" + params.toString();
-              scriptTag.onerror = function () {
-                if (done) return;
-                done = true;
-                clearTimeout(timer);
-                cleanup();
-                callback({ status: "ERROR", message: "Lỗi kết nối máy chủ!" });
-              };
-              document.body.appendChild(scriptTag);
             }
-        // --- BỔ SUNG: ĐỊNH DẠNG DÒNG BÁO TRỪ TIỀN KHI TÍCH ĐIỂM THÀNH CÔNG ---
+            if (btnClose && !btnClose.dataset.bound2026) {
+              btnClose.dataset.bound2026 = "1";
+              btnClose.addEventListener("click", closeModal2026);
+            }
+            if (btnConfirm && !btnConfirm.dataset.bound2026) {
+              btnConfirm.dataset.bound2026 = "1";
+              btnConfirm.addEventListener("click", function () {
+                var st = getCurrentCustomerState();
+                if (!st.key) {
+                  alert("Không tìm thấy mã khách hàng.");
+                  return;
+                }
+                if (st.cups <= 0) {
+                  alert("Chưa đủ điểm để quy đổi.");
+                  return;
+                }
+                var apiUrl = window.GAS_URL || window.SCRIPT_URL || window.API_URL || "";
+                if (!apiUrl) {
+                  alert("Thiếu URL Apps Script (GAS_URL).");
+                  return;
+                }
+                var cbName = "cbDoi2026_" + Date.now();
+                var script = document.createElement("script");
+                btnConfirm.disabled = true;
+                btnConfirm.textContent = "Đang xử lý...";
+        
+                window[cbName] = function (res) {
+                  btnConfirm.disabled = false;
+                  btnConfirm.textContent = "Xác nhận đổi";
+                  try { delete window[cbName]; } catch (e0) {}
+                  if (script.parentNode) script.parentNode.removeChild(script);
+        
+                  alert((res && res.message) || "Đã xử lý.");
+                  if (res && res.status === "SUCCESS") {
+                    closeModal2026();
+                    if (typeof handleVerify === "function") handleVerify();
+                  }
+                };
+        
+                var sep = apiUrl.indexOf("?") === -1 ? "?" : "&";
+                script.src = apiUrl + sep
+                  + "action=doi_diem_2026"
+                  + "&key=" + encodeURIComponent(st.key)
+                  + "&phone=" + encodeURIComponent(st.phone)
+                  + "&ua=" + encodeURIComponent(navigator.userAgent || "")
+                  + "&callback=" + encodeURIComponent(cbName);
+                document.body.appendChild(script);
+              });
+            }
+          }
+        
+          if (document.readyState === "loading") {
+            document.addEventListener("DOMContentLoaded", bind);
+          } else {
+            bind();
+          }
+        })();
+// --- BỔ SUNG: ĐỊNH DẠNG DÒNG BÁO TRỪ TIỀN KHI TÍCH ĐIỂM THÀNH CÔNG ---
         function formatScanDeductLabel(resData) {
             if (!resData || typeof resData !== "object") return "Đã - 0 VNĐ";
             const payMode = String(resData.pay_mode || resData.payMode || "").toUpperCase();
