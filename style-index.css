@@ -432,20 +432,20 @@
     width: 100%;
     margin-right: 0;
 }
-/* --- CHỈ BỔ SUNG NÚT ĐỔI ĐIỂM 2026 (KHÔNG ĐỤNG CSS CŨ) --- */
-#viewDoiDiem2026Btn.view-redeem-cf,
-.view-redeem-2026 {
-    clear: both;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    max-width: 100%;
-    margin: 10px 0 0 0;
-    padding: 9px 12px;
-    box-sizing: border-box;
-    white-space: normal;
-}
+/* --- CHỈ BỔ SUNG NÚT ĐỔI ĐIỂM 2026 --- */
 #viewDoiDiem2026Btn.view-redeem-cf::before {
     content: "⏳ ";
+}
+#viewDoiDiem2026Btn {
+    float: none !important;
+    clear: both !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin-top: 10px !important;
+    padding: 9px 12px !important;
+    box-sizing: border-box !important;
+    white-space: normal !important;
 }
