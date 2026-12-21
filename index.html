@@ -49,7 +49,24 @@
                 <a id="viewDanhSachBtn" class="view-redeem-cf" href="danhsach.html">Danh Sách</a>
                 <a id="viewVongQuayBtn" class="view-redeem-cf" href="vong-quay.html">Vòng Quay</a>
                 <button type="button" id="viewDoiQuaTetBtn" class="view-redeem-cf">Đổi 300 điểm = Hộp quà tết</button>
-
+                <button type="button" id="viewDoiDiem2026Btn" class="view-redeem-cf">Lưu lại điểm đổi cũ (trước 2027)</button>
+<!--đổi điểm luu lại 2026-->
+                <div id="modalDoiDiem2026" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:9999; align-items:center; justify-content:center; padding:16px;">
+                  <div style="background:#fff; color:#111; width:100%; max-width:400px; border-radius:12px; padding:20px; box-shadow:0 10px 30px rgba(0,0,0,0.25); font-family:inherit;">
+                    <h3 style="margin:0 0 12px; font-size:18px;">Xác nhận đổi điểm trước 2027</h3>
+                    <div style="line-height:1.7; font-size:14px;">
+                      <div>Điểm hiện tại: <strong id="d26DiemHienTai">0</strong></div>
+                      <div>Số ly tối đa có thể đổi: <strong id="d26SoLy">0</strong> ly</div>
+                      <div>Số điểm đổi: <strong id="d26DiemDoi">0</strong> điểm</div>
+                      <div>Giảm trừ VIP: <strong id="d26GiamVip">0</strong> điểm/ly</div>
+                      <div>Tiền quy đổi cộng vào TK: <strong id="d26TienCong">0 VNĐ</strong></div>
+                    </div>
+                    <div style="display:flex; gap:10px; margin-top:18px; justify-content:flex-end;">
+                      <button type="button" id="btnHuyDoi2026" style="padding:8px 14px; border:1px solid #ccc; background:#f5f5f5; border-radius:8px; cursor:pointer;">Đóng</button>
+                      <button type="button" id="btnXacNhanDoi2026" style="padding:8px 14px; border:none; background:#111; color:#fff; border-radius:8px; cursor:pointer;">Xác nhận đổi</button>
+                    </div>
+                  </div>
+                </div>
                 <div id="viewTetRedeemPanel" class="view-tet-redeem-panel">
                     <div class="view-tet-redeem-desc" id="viewTetRedeemDesc"></div>
                     <div class="view-redeem-actions" id="viewTetRedeemActions">
@@ -115,7 +132,56 @@
                 btnEl.textContent = `Đổi ${giftPts} điểm = Hộp quà tết`;
             }
         }
-
+// === lưu điểm 2026 CẬP NHẬT: Chỉ gửi key + money + vip_discount (server tự kiểm tra điểm & tính lại) ===
+            function d26SendJsonp(st, callback) {
+              if (!CONFIG || !CONFIG.SCRIPT_URL) {
+                callback({ status: "ERROR", message: "Thiếu CONFIG.SCRIPT_URL" });
+                return;
+              }
+            
+              const cbName = "didi2026Cb_" + Date.now() + "_" + Math.floor(Math.random() * 100000);
+              const scriptTag = document.createElement("script");
+              let done = false;
+            
+              const cleanup = function () {
+                try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+                if (scriptTag.parentNode) scriptTag.parentNode.removeChild(scriptTag);
+              };
+            
+              const timer = setTimeout(function () {
+                if (done) return;
+                done = true;
+                cleanup();
+                callback({ status: "ERROR", message: "Quá thời gian phản hồi!" });
+              }, 20000);
+            
+              window[cbName] = function (res) {
+                if (done) return;
+                done = true;
+                clearTimeout(timer);
+                cleanup();
+                callback(res || { status: "ERROR", message: "Phản hồi rỗng" });
+              };
+            
+              const params = new URLSearchParams({
+                action: "doi_diem_2026",
+                key: st.key,
+                money: String(st.tienCong),
+                vip_discount: st.isVip ? String(st.giamVip) : "0",
+                callback: cbName,
+                t: String(Date.now())
+              });
+            
+              scriptTag.src = CONFIG.SCRIPT_URL + "?" + params.toString();
+              scriptTag.onerror = function () {
+                if (done) return;
+                done = true;
+                clearTimeout(timer);
+                cleanup();
+                callback({ status: "ERROR", message: "Lỗi kết nối máy chủ!" });
+              };
+              document.body.appendChild(scriptTag);
+            }
         // --- BỔ SUNG: ĐỊNH DẠNG DÒNG BÁO TRỪ TIỀN KHI TÍCH ĐIỂM THÀNH CÔNG ---
         function formatScanDeductLabel(resData) {
             if (!resData || typeof resData !== "object") return "Đã - 0 VNĐ";
