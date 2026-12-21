@@ -49,7 +49,24 @@
                 <a id="viewDanhSachBtn" class="view-redeem-cf" href="danhsach.html">Danh Sách</a>
                 <a id="viewVongQuayBtn" class="view-redeem-cf" href="vong-quay.html">Vòng Quay</a>
                 <button type="button" id="viewDoiQuaTetBtn" class="view-redeem-cf">Đổi 300 điểm = Hộp quà tết</button>
-
+                <button type="button" id="viewDoiDiem2026Btn" class="view-redeem-cf">Lưu lại điểm đổi cũ (trước 2027)</button>
+<!--đổi điểm luu lại 2026-->
+                <div id="modalDoiDiem2026" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:9999; align-items:center; justify-content:center; padding:16px;">
+                  <div style="background:#fff; color:#111; width:100%; max-width:400px; border-radius:12px; padding:20px; box-shadow:0 10px 30px rgba(0,0,0,0.25); font-family:inherit;">
+                    <h3 style="margin:0 0 12px; font-size:18px;">Xác nhận đổi điểm trước 2027</h3>
+                    <div style="line-height:1.7; font-size:14px;">
+                      <div>Điểm hiện tại: <strong id="d26DiemHienTai">0</strong></div>
+                      <div>Số ly tối đa có thể đổi: <strong id="d26SoLy">0</strong> ly</div>
+                      <div>Số điểm đổi: <strong id="d26DiemDoi">0</strong> điểm</div>
+                      <div>Giảm trừ VIP: <strong id="d26GiamVip">0</strong> điểm/ly</div>
+                      <div>Tiền quy đổi cộng vào TK: <strong id="d26TienCong">0 VNĐ</strong></div>
+                    </div>
+                    <div style="display:flex; gap:10px; margin-top:18px; justify-content:flex-end;">
+                      <button type="button" id="btnHuyDoi2026" style="padding:8px 14px; border:1px solid #ccc; background:#f5f5f5; border-radius:8px; cursor:pointer;">Đóng</button>
+                      <button type="button" id="btnXacNhanDoi2026" style="padding:8px 14px; border:none; background:#111; color:#fff; border-radius:8px; cursor:pointer;">Xác nhận đổi</button>
+                    </div>
+                  </div>
+                </div>
                 <div id="viewTetRedeemPanel" class="view-tet-redeem-panel">
                     <div class="view-tet-redeem-desc" id="viewTetRedeemDesc"></div>
                     <div class="view-redeem-actions" id="viewTetRedeemActions">
@@ -115,8 +132,230 @@
                 btnEl.textContent = `Đổi ${giftPts} điểm = Hộp quà tết`;
             }
         }
-
-        // --- BỔ SUNG: ĐỊNH DẠNG DÒNG BÁO TRỪ TIỀN KHI TÍCH ĐIỂM THÀNH CÔNG ---
+// === lưu điểm 2026 CẬP NHẬT: Chỉ gửi key + money + vip_discount (server tự kiểm tra điểm & tính lại) ===
+// === lưu điểm 2026 HOÀN CHỈNH (gửi JSONP kèm key, phone, money, vip_discount, ua) ===
+    function d26ResolveScriptUrl(btnOpen) {
+      var cfgUrl = (typeof CONFIG !== "undefined" && CONFIG && CONFIG.SCRIPT_URL) ? CONFIG.SCRIPT_URL : "";
+      var winUrl = (
+        window.GAS_URL ||
+        window.SCRIPT_URL ||
+        window.API_URL ||
+        window.WEB_APP_URL ||
+        window.APP_SCRIPT_URL ||
+        ""
+      );
+      var attrUrl = btnOpen ? (btnOpen.dataset.api || btnOpen.getAttribute("data-url") || "") : "";
+      return String(cfgUrl || winUrl || attrUrl || "").trim();
+    }
+    
+    function d26SendJsonp(st, callback, btnOpen) {
+      var scriptUrl = d26ResolveScriptUrl(btnOpen);
+      if (!scriptUrl) {
+        callback({ status: "ERROR", message: "Thiếu CONFIG.SCRIPT_URL / GAS_URL" });
+        return;
+      }
+    
+      var cbName = "didi2026Cb_" + Date.now() + "_" + Math.floor(Math.random() * 100000);
+      var scriptTag = document.createElement("script");
+      var done = false;
+    
+      var cleanup = function () {
+        try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+        if (scriptTag.parentNode) scriptTag.parentNode.removeChild(scriptTag);
+      };
+    
+      var timer = setTimeout(function () {
+        if (done) return;
+        done = true;
+        cleanup();
+        callback({ status: "ERROR", message: "Quá thời gian phản hồi!" });
+      }, 20000);
+    
+      window[cbName] = function (res) {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        cleanup();
+        callback(res || { status: "ERROR", message: "Phản hồi rỗng" });
+      };
+    
+      var params = new URLSearchParams({
+        action: "doi_diem_2026",
+        key: st.key,
+        phone: st.phone || "",
+        money: String(st.tienCong),
+        vip_discount: st.isVip ? String(st.giamVip) : "0",
+        ua: navigator.userAgent || "",
+        callback: cbName,
+        t: String(Date.now())
+      });
+    
+      var sep = scriptUrl.indexOf("?") === -1 ? "?" : "&";
+      scriptTag.src = scriptUrl + sep + params.toString();
+    
+      scriptTag.onerror = function () {
+        if (done) return;
+        done = true;
+        clearTimeout(timer);
+        cleanup();
+        callback({ status: "ERROR", message: "Lỗi kết nối máy chủ!" });
+      };
+    
+      document.body.appendChild(scriptTag);
+    }
+    
+    (function initDoiDiem2026UI() {
+      function byId(id) { return document.getElementById(id); }
+    
+      function applyModalButtonContrast() {
+        var btnClose = byId("btnHuyDoi2026");
+        var btnConfirm = byId("btnXacNhanDoi2026");
+        if (btnClose) {
+          btnClose.style.setProperty("background", "#e5e7eb", "important");
+          btnClose.style.setProperty("color", "#111111", "important");
+          btnClose.style.setProperty("border", "1px solid #9ca3af", "important");
+          btnClose.style.setProperty("opacity", "1", "important");
+        }
+        if (btnConfirm) {
+          btnConfirm.style.setProperty("background", "#b71c1c", "important");
+          btnConfirm.style.setProperty("color", "#fff8e1", "important");
+          btnConfirm.style.setProperty("border", "1px solid #ffd54f", "important");
+          btnConfirm.style.setProperty("opacity", "1", "important");
+        }
+      }
+    
+      function parseFromUrlAndMeta() {
+        var params = new URLSearchParams(window.location.search || "");
+        var urlKey = (params.get("key") || params.get("code") || params.get("ma_khach") || params.get("id") || "").trim();
+        var metaText = (byId("viewCustMeta") && byId("viewCustMeta").textContent) || "";
+    
+        var metaKeyMatch = metaText.match(/M[ãa]\s*(?:KH|th[ẻe])?\s*[:\-]\s*([A-Za-z0-9_-]+)/i);
+        var metaPhoneMatch = metaText.match(/S[ĐD]T\s*[:\-]\s*([0-9.\s-]+)/i);
+    
+        return {
+          urlKey: urlKey,
+          metaKey: metaKeyMatch ? metaKeyMatch[1].trim() : "",
+          metaPhone: metaPhoneMatch ? metaPhoneMatch[1].replace(/[^0-9]/g, "") : ""
+        };
+      }
+    
+      function getCurrentCustomerState() {
+        var parsed = parseFromUrlAndMeta();
+        var keyEl = byId("inputCode");
+        var phoneEl = byId("cusPhone");
+        var ptsText = (byId("viewCustPoints") && byId("viewCustPoints").textContent) || "0";
+        var curPts = Math.max(0, Number(String(ptsText).replace(/[^0-9.-]/g, "")) || 0);
+        var cardEl = byId("viewProfileCard");
+        var isVip = !!(cardEl && cardEl.classList.contains("is-vip"));
+        var perCup = isVip ? 14 : 15;
+        var cups = Math.floor(curPts / perCup);
+        var deducted = cups * perCup;
+        var addedMoney = cups * 13000;
+    
+        var key = (
+          window.__didiCurrentKey ||
+          parsed.urlKey ||
+          parsed.metaKey ||
+          (keyEl && keyEl.value) ||
+          ""
+        ).trim();
+    
+        var phone = (
+          window.__didiCurrentPhone ||
+          parsed.metaPhone ||
+          (phoneEl && phoneEl.value) ||
+          ""
+        ).trim();
+    
+        return {
+          key: key,
+          phone: phone,
+          curPts: curPts,
+          isVip: isVip,
+          vipDiscount: isVip ? 1 : 0,
+          giamVip: isVip ? 1 : 0,
+          cups: cups,
+          deducted: deducted,
+          addedMoney: addedMoney,
+          tienCong: addedMoney
+        };
+      }
+    
+      function openModal2026() {
+        var modal = byId("modalDoiDiem2026");
+        if (!modal) return;
+        var st = getCurrentCustomerState();
+        if (byId("d26DiemHienTai")) byId("d26DiemHienTai").textContent = st.curPts;
+        if (byId("d26SoLy")) byId("d26SoLy").textContent = st.cups;
+        if (byId("d26DiemDoi")) byId("d26DiemDoi").textContent = st.deducted;
+        if (byId("d26GiamVip")) byId("d26GiamVip").textContent = st.vipDiscount;
+        if (byId("d26TienCong")) byId("d26TienCong").textContent = st.addedMoney.toLocaleString("vi-VN") + " VNĐ";
+        applyModalButtonContrast();
+        modal.style.display = "flex";
+      }
+    
+      function closeModal2026() {
+        var modal = byId("modalDoiDiem2026");
+        if (modal) modal.style.display = "none";
+      }
+    
+      function bind() {
+        var btnOpen = byId("viewDoiDiem2026Btn");
+        var btnClose = byId("btnHuyDoi2026");
+        var btnConfirm = byId("btnXacNhanDoi2026");
+    
+        applyModalButtonContrast();
+    
+        if (btnOpen && !btnOpen.dataset.bound2026) {
+          btnOpen.dataset.bound2026 = "1";
+          btnOpen.addEventListener("click", function (e) {
+            e.preventDefault();
+            openModal2026();
+          });
+        }
+    
+        if (btnClose && !btnClose.dataset.bound2026) {
+          btnClose.dataset.bound2026 = "1";
+          btnClose.addEventListener("click", closeModal2026);
+        }
+    
+        if (btnConfirm && !btnConfirm.dataset.bound2026) {
+          btnConfirm.dataset.bound2026 = "1";
+          btnConfirm.addEventListener("click", function () {
+            var st = getCurrentCustomerState();
+            if (!st.key) {
+              alert("Không tìm thấy mã khách hàng.");
+              return;
+            }
+            if (st.cups <= 0) {
+              alert("Chưa đủ điểm để quy đổi.");
+              return;
+            }
+    
+            btnConfirm.disabled = true;
+            btnConfirm.textContent = "Đang xử lý...";
+    
+            d26SendJsonp(st, function (res) {
+              btnConfirm.disabled = false;
+              btnConfirm.textContent = "Xác nhận đổi";
+    
+              alert((res && res.message) || "Đã xử lý.");
+              if (res && res.status === "SUCCESS") {
+                closeModal2026();
+                window.location.reload();
+              }
+            }, btnOpen);
+          });
+        }
+      }
+    
+      if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", bind);
+      } else {
+        bind();
+      }
+    })();
+// --- BỔ SUNG: ĐỊNH DẠNG DÒNG BÁO TRỪ TIỀN KHI TÍCH ĐIỂM THÀNH CÔNG ---
         function formatScanDeductLabel(resData) {
             if (!resData || typeof resData !== "object") return "Đã - 0 VNĐ";
             const payMode = String(resData.pay_mode || resData.payMode || "").toUpperCase();
