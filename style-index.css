@@ -929,3 +929,14 @@
   margin-top: 0 !important;
   float: none !important;
 }
+#viewD26Panel .view-tet-redeem-desc {
+  text-align: left !important;
+  line-height: 1.65 !important;
+}
+#viewD26Panel .view-d26-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+}
