@@ -466,10 +466,21 @@
             currentRotation += 1440 + (targetDegree - (currentRotation % 360) + 360) % 360;
             document.getElementById('wheel').style.transform = `rotate(${currentRotation}deg)`;
 
-            // Gửi dữ liệu quay thật ngầm lên server (Lưu vào Trang tính 1 với từ khóa VONG_QUAY, ưu tiên dùng key)
+            // Gửi dữ liệu quay thật lên server bằng JSONP để nhận phản hồi thật từ Sheet
             const keyParam = keyToUse ? `&key=${encodeURIComponent(keyToUse)}&secret_key=${encodeURIComponent(keyToUse)}` : "";
             const codeParam = activeCustomerCode ? `&code=${encodeURIComponent(activeCustomerCode)}&ma_khach=${encodeURIComponent(activeCustomerCode)}` : "";
-            fetch(`${scriptURL}?action=vong_quay${keyParam}${codeParam}&phone=${encodeURIComponent(phone)}&gift=${encodeURIComponent(giftName)}&points=${spinPoints}`, { mode: 'no-cors' });
+            const spinUrl = `${scriptURL}?action=vong_quay${keyParam}${codeParam}&phone=${encodeURIComponent(phone)}&gift=${encodeURIComponent(giftName)}&points=${encodeURIComponent(spinPoints)}`;
+            requestJsonp(spinUrl, 15000)
+                .then(res => {
+                    console.log("KQ lưu vòng quay:", res);
+                    if (!res || res.status !== "SUCCESS") {
+                        resDiv.innerHTML += `<div class='error'>⚠️ Chưa lưu được lên Sheet: ${(res && res.status) || "Không rõ phản hồi"}</div>`;
+                    }
+                })
+                .catch(err => {
+                    console.error("Lỗi gọi JSONP vong_quay:", err);
+                    resDiv.innerHTML += `<div class='error'>⚠️ Lỗi kết nối khi lưu Sheet: ${err.message}</div>`;
+                });
 
             currentClientPoints = Math.max(0, currentClientPoints - spinPoints);
 
@@ -528,7 +539,17 @@
             document.getElementById('wheel').style.transform = `rotate(${currentRotation}deg)`;
 
             const keyParam = activeMemberKey ? `&key=${encodeURIComponent(activeMemberKey)}&secret_key=${encodeURIComponent(activeMemberKey)}` : "";
-            fetch(`${scriptURL}?action=save_test_history${keyParam}&phone=${encodeURIComponent(phone)}&name=${encodeURIComponent(currentCustomerName || 'Khách')}&gift=${encodeURIComponent(giftName)}`, { mode: 'no-cors' });
+            const testUrl = `${scriptURL}?action=save_test_history${keyParam}&phone=${encodeURIComponent(phone)}&name=${encodeURIComponent(currentCustomerName || 'Khách')}&gift=${encodeURIComponent(giftName)}`;
+            requestJsonp(testUrl, 15000)
+                .then(res => {
+                    console.log("KQ lưu quay thử:", res);
+                    if (res && res.status && res.status !== "SUCCESS") {
+                        console.warn("Lỗi lưu LichSuXem:", res.message);
+                    }
+                })
+                .catch(err => {
+                    console.error("Không nhận được phản hồi save_test_history:", err);
+                });
 
             setTimeout(() => {
                 resDiv.innerHTML = `
