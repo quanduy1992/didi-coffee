@@ -123,7 +123,7 @@
         <!-- Khối lì xì hiển thị trực tiếp trên nền trang -->
         <div id="didiGiftSection" class="didi-gift-section" aria-hidden="true">
             <h3 id="didiGiftHeading" style="margin:0;color:#ffe082;">🧧 LÌ XÌ ĐẦU NĂM DI DI</h3>
-            <p id="didiGiftHint" style="margin:8px 0 0;font-size:14px;">Chạm vào hộp quà để nhận 1 voucher Tết!</p>
+            <p id="didiGiftHint" style="margin:8px 0 0;font-size:14px;display:none;"></p>
 
             <div id="didiGiftBox" class="didi-gift-box" onclick="openTetGiftBox()">🎁</div>
 
@@ -131,7 +131,7 @@
                 <div style="font-size:12px;font-weight:700;color:#8d6e63;">VOUCHER TẾT DI DI COFFEE</div>
                 <div id="didiVoucherTitle" style="font-size:18px;font-weight:800;color:#b71c1c;margin-top:4px;"></div>
                 <div id="didiVoucherCode" class="didi-voucher-code"></div>
-                <div id="didiVoucherMeta" style="font-size:12px;color:#5d4037;">Chụp màn hình hoặc đưa quầy để áp dụng.</div>
+                <div id="didiVoucherMeta" style="font-size:12px;color:#5d4037;"></div>
             </div>
 
             <button id="didiGiftActionBtn" type="button" class="didi-gift-btn" onclick="openTetGiftBox()">MỞ HỘP QUÀ</button>
@@ -238,7 +238,7 @@
             if (statusEl) statusEl.style.display = "none";
         }
 
-        function renderVoucherDirect(voucher, alreadyClaimed) {
+        function renderVoucherDirect(voucher) {
             const box = document.getElementById("didiGiftBox");
             const card = document.getElementById("didiVoucherCard");
             const titleEl = document.getElementById("didiVoucherTitle");
@@ -252,16 +252,14 @@
 
             box.style.display = "none";
             btn.style.display = "none";
+            if (hintEl) hintEl.style.display = "none";
 
             titleEl.textContent = voucher.title || "Voucher Tết Di Di Coffee";
             codeEl.textContent = voucher.code || "";
             card.classList.add("show");
 
-            const usedText = voucher.used ? " (Đã sử dụng tại quầy)" : " (Chưa sử dụng)";
-            metaEl.textContent = `Nhận lúc: ${voucher.claimedAt || TET_GIFT_DAY}${usedText}`;
-            hintEl.textContent = alreadyClaimed
-                ? "Voucher Tết của thẻ này đã được nhận (khóa theo thẻ trên hệ thống)."
-                : "Chúc mừng! Voucher Tết của bạn đã sẵn sàng sử dụng.";
+            metaEl.textContent = voucher.claimedAt ? `Nhận lúc: ${voucher.claimedAt}` : "";
+            metaEl.style.display = voucher.claimedAt ? "block" : "none";
         }
 
         window.openTetGiftBox = function () {
@@ -277,7 +275,7 @@
             requestJsonp(url, 15000)
                 .then(function (res) {
                     if (res && (res.status === "SUCCESS" || res.status === "ALREADY_CLAIMED") && res.voucher) {
-                        renderVoucherDirect(res.voucher, res.status === "ALREADY_CLAIMED");
+                        renderVoucherDirect(res.voucher);
                         if (res.status === "SUCCESS" && typeof confetti === "function") {
                             confetti({ particleCount: 90, spread: 70, origin: { y: 0.55 } });
                         }
@@ -316,7 +314,7 @@
                         return;
                     }
                     if (res.status === "ALREADY_CLAIMED" && res.voucher) {
-                        renderVoucherDirect(res.voucher, true);
+                        renderVoucherDirect(res.voucher);
                     } else if (res.status === "OK" && res.canClaim === true) {
                         hideStatusBanner();
                         showTetSection();
