@@ -7,55 +7,29 @@
     <link rel="stylesheet" href="style.css">
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js" async></script>
     <style>
-        .didi-gift-backdrop {
-            position: fixed;
-            inset: 0;
-            background: rgba(25, 12, 8, 0.72);
+        .didi-gift-section {
             display: none;
-            align-items: center;
-            justify-content: center;
-            z-index: 9999;
-            padding: 16px;
-        }
-        .didi-gift-backdrop.show { display: flex; }
-
-        .didi-gift-modal {
-            position: relative;
-            width: 100%;
-            max-width: 360px;
+            margin-top: 16px;
             background: linear-gradient(180deg, #b71c1c 0%, #7f0000 100%);
             border: 2px solid #fbc02d;
-            border-radius: 20px;
-            padding: 34px 20px 24px;
+            border-radius: 18px;
+            padding: 20px 16px;
             text-align: center;
             color: #fff8e1;
-            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.22);
         }
-        .didi-gift-close {
-            position: absolute;
-            top: 8px;
-            right: 10px;
-            background: rgba(0, 0, 0, 0.22);
-            border: none;
-            border-radius: 999px;
-            width: 30px;
-            height: 30px;
-            line-height: 1;
-            color: #ffe082;
-            font-size: 18px;
-            cursor: pointer;
-            z-index: 2;
-        }
+        .didi-gift-section.show { display: block; }
+
         .didi-gift-box {
-            font-size: 76px;
+            font-size: 72px;
             line-height: 1;
-            margin: 14px auto 12px;
+            margin: 12px auto 10px;
             cursor: pointer;
             user-select: none;
             animation: didiGiftShake 1.4s infinite ease-in-out;
             display: inline-block;
         }
-        .didi-gift-box.opened { animation: none; transform: scale(1.08); }
+        .didi-gift-box.opened { animation: none; transform: scale(1.06); }
         @keyframes didiGiftShake {
             0%, 100% { transform: rotate(0deg) scale(1); }
             15% { transform: rotate(-9deg) scale(1.05); }
@@ -130,16 +104,8 @@
         <p id="cardStatus" style="color: #8d6e63; font-size: 14px;">Đang tải thẻ thành viên...</p>
         <div id="memberInfo"></div>
 
-        <a id="backToIndexBtn" href="index.html" onclick="goBackToIndex(event)" class="didi-back-btn">
-            <span>⬅️</span>
-            <span>Quay lại thẻ thành viên</span>
-        </a>
-    </div>
-
-    <!-- Modal hộp quà Tết (chỉ mở khi server xác nhận thẻ chưa nhận trong ngày 01/01/2027) -->
-    <div id="didiGiftBackdrop" class="didi-gift-backdrop" aria-hidden="true">
-        <div class="didi-gift-modal">
-            <button type="button" class="didi-gift-close" onclick="closeTetGiftModal()">✕</button>
+        <!-- Khối lì xì hiển thị trực tiếp trên nền trang -->
+        <div id="didiGiftSection" class="didi-gift-section" aria-hidden="true">
             <h3 style="margin:0;color:#ffe082;">🧧 LÌ XÌ ĐẦU NĂM DI DI</h3>
             <p id="didiGiftHint" style="margin:8px 0 0;font-size:14px;">Chạm vào hộp quà để nhận 1 voucher Tết!</p>
 
@@ -154,8 +120,12 @@
 
             <button id="didiGiftActionBtn" type="button" class="didi-gift-btn" onclick="openTetGiftBox()">MỞ HỘP QUÀ</button>
             <div id="didiGiftError" class="didi-gift-error"></div>
-            <a href="index.html" onclick="goBackToIndex(event)" class="didi-back-btn" style="margin-top:10px;">⬅️ Về trang thẻ</a>
         </div>
+
+        <a id="backToIndexBtn" href="index.html" onclick="goBackToIndex(event)" class="didi-back-btn">
+            <span>⬅️</span>
+            <span>Quay lại thẻ thành viên</span>
+        </a>
     </div>
 
     <script src="config.js"></script>
@@ -240,19 +210,12 @@
             window.location.href = k ? ("index.html?key=" + encodeURIComponent(k)) : "index.html";
         };
 
-        function showTetModal() {
-            const backdrop = document.getElementById("didiGiftBackdrop");
-            if (!backdrop) return;
-            backdrop.classList.add("show");
-            backdrop.setAttribute("aria-hidden", "false");
+        function showTetSection() {
+            const section = document.getElementById("didiGiftSection");
+            if (!section) return;
+            section.classList.add("show");
+            section.setAttribute("aria-hidden", "false");
         }
-
-        window.closeTetGiftModal = function () {
-            const backdrop = document.getElementById("didiGiftBackdrop");
-            if (!backdrop) return;
-            backdrop.classList.remove("show");
-            backdrop.setAttribute("aria-hidden", "true");
-        };
 
         function renderVoucherState(voucher, alreadyClaimed) {
             const box = document.getElementById("didiGiftBox");
@@ -322,9 +285,9 @@
                     if (!res) return;
                     if (res.status === "ALREADY_CLAIMED" && res.voucher) {
                         renderVoucherState(res.voucher, true);
-                        showTetModal();
+                        showTetSection();
                     } else if (res.status === "OK" && res.canClaim === true) {
-                        showTetModal();
+                        showTetSection();
                     }
                 })
                 .catch(function () {});
