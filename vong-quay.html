@@ -652,8 +652,7 @@
 
         // Đồng hồ đếm ngược tới ngày 27/11/2026
         function startCountdown() {
-            const targetDate = new Date('2026-11-27T00:00:00').getTime();
-        
+            const targetDate = TARGET_TIME;
             function updateTimer() {
                 const now = new Date().getTime();
 
