@@ -7,9 +7,26 @@
     <link rel="stylesheet" href="style.css">
     <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js" async></script>
     <style>
+        .didi-status-banner {
+            margin: 12px 0 14px;
+            padding: 12px 14px;
+            border-radius: 14px;
+            background: linear-gradient(90deg, #ff6f00 0%, #d32f2f 50%, #fbc02d 100%);
+            color: #fffde7;
+            font-weight: 900;
+            font-size: 16px;
+            letter-spacing: 0.4px;
+            text-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+            box-shadow: 0 6px 18px rgba(211, 47, 47, 0.35);
+            animation: didiStatusPulse 1.3s infinite ease-in-out;
+        }
+        @keyframes didiStatusPulse {
+            0%, 100% { transform: scale(1); filter: brightness(1); }
+            50% { transform: scale(1.02); filter: brightness(1.12); }
+        }
         .didi-gift-section {
             display: none;
-            margin-top: 16px;
+            margin-top: 14px;
             background: linear-gradient(180deg, #b71c1c 0%, #7f0000 100%);
             border: 2px solid #fbc02d;
             border-radius: 18px;
@@ -101,12 +118,11 @@
 <body>
     <div class="card" id="cardView">
         <h2 id="shopTitle">☕ DI DI COFFEE</h2>
-        <p id="cardStatus" style="color: #8d6e63; font-size: 14px;">Đang tải thẻ thành viên...</p>
-        <div id="memberInfo"></div>
+        <div id="cardStatus" class="didi-status-banner">Đang nhận quà ngẫu nhiên</div>
 
         <!-- Khối lì xì hiển thị trực tiếp trên nền trang -->
         <div id="didiGiftSection" class="didi-gift-section" aria-hidden="true">
-            <h3 style="margin:0;color:#ffe082;">🧧 LÌ XÌ ĐẦU NĂM DI DI</h3>
+            <h3 id="didiGiftHeading" style="margin:0;color:#ffe082;">🧧 LÌ XÌ ĐẦU NĂM DI DI</h3>
             <p id="didiGiftHint" style="margin:8px 0 0;font-size:14px;">Chạm vào hộp quà để nhận 1 voucher Tết!</p>
 
             <div id="didiGiftBox" class="didi-gift-box" onclick="openTetGiftBox()">🎁</div>
@@ -217,7 +233,12 @@
             section.setAttribute("aria-hidden", "false");
         }
 
-        function renderVoucherState(voucher, alreadyClaimed) {
+        function hideStatusBanner() {
+            const statusEl = document.getElementById("cardStatus");
+            if (statusEl) statusEl.style.display = "none";
+        }
+
+        function renderVoucherDirect(voucher, alreadyClaimed) {
             const box = document.getElementById("didiGiftBox");
             const card = document.getElementById("didiVoucherCard");
             const titleEl = document.getElementById("didiVoucherTitle");
@@ -226,8 +247,12 @@
             const hintEl = document.getElementById("didiGiftHint");
             const btn = document.getElementById("didiGiftActionBtn");
 
-            box.textContent = "🎊";
-            box.classList.add("opened");
+            hideStatusBanner();
+            showTetSection();
+
+            box.style.display = "none";
+            btn.style.display = "none";
+
             titleEl.textContent = voucher.title || "Voucher Tết Di Di Coffee";
             codeEl.textContent = voucher.code || "";
             card.classList.add("show");
@@ -235,12 +260,8 @@
             const usedText = voucher.used ? " (Đã sử dụng tại quầy)" : " (Chưa sử dụng)";
             metaEl.textContent = `Nhận lúc: ${voucher.claimedAt || TET_GIFT_DAY}${usedText}`;
             hintEl.textContent = alreadyClaimed
-                ? "Thẻ này đã nhận voucher Tết hôm nay (khóa theo thẻ trên hệ thống)."
-                : "Chúc mừng! Voucher đã được lưu theo thẻ của bạn.";
-
-            btn.disabled = true;
-            btn.onclick = null;
-            btn.textContent = "NHẬN THÀNH CÔNG";
+                ? "Voucher Tết của thẻ này đã được nhận (khóa theo thẻ trên hệ thống)."
+                : "Chúc mừng! Voucher Tết của bạn đã sẵn sàng sử dụng.";
         }
 
         window.openTetGiftBox = function () {
@@ -256,7 +277,7 @@
             requestJsonp(url, 15000)
                 .then(function (res) {
                     if (res && (res.status === "SUCCESS" || res.status === "ALREADY_CLAIMED") && res.voucher) {
-                        renderVoucherState(res.voucher, res.status === "ALREADY_CLAIMED");
+                        renderVoucherDirect(res.voucher, res.status === "ALREADY_CLAIMED");
                         if (res.status === "SUCCESS" && typeof confetti === "function") {
                             confetti({ particleCount: 90, spread: 70, origin: { y: 0.55 } });
                         }
@@ -277,20 +298,35 @@
         };
 
         function initTetGiftCheck() {
-            if (!isTetGiftDay() || !activeMemberKey || !scriptURL) return;
+            const statusEl = document.getElementById("cardStatus");
+            if (!isTetGiftDay()) {
+                statusEl.textContent = "Hôm nay chưa mở chương trình lì xì Tết.";
+                return;
+            }
+            if (!activeMemberKey || !scriptURL) {
+                statusEl.textContent = "Thiếu thông tin thẻ để nhận quà.";
+                return;
+            }
 
             const checkUrl = `${scriptURL}?action=check_tet_voucher&date=${encodeURIComponent(TET_GIFT_DAY)}&member=${encodeURIComponent(activeMemberKey)}&key=${encodeURIComponent(activeMemberKey)}`;
             requestJsonp(checkUrl, 15000)
                 .then(function (res) {
-                    if (!res) return;
+                    if (!res) {
+                        statusEl.textContent = "Không thể kiểm tra quà lúc này.";
+                        return;
+                    }
                     if (res.status === "ALREADY_CLAIMED" && res.voucher) {
-                        renderVoucherState(res.voucher, true);
-                        showTetSection();
+                        renderVoucherDirect(res.voucher, true);
                     } else if (res.status === "OK" && res.canClaim === true) {
+                        hideStatusBanner();
                         showTetSection();
+                    } else {
+                        statusEl.textContent = res.message || "Chưa thể nhận voucher lúc này.";
                     }
                 })
-                .catch(function () {});
+                .catch(function () {
+                    statusEl.textContent = "Lỗi kết nối khi kiểm tra voucher.";
+                });
         }
 
         window.addEventListener("DOMContentLoaded", function () {
@@ -300,14 +336,13 @@
 
             activeMemberKey = resolveMemberKey();
             const statusEl = document.getElementById("cardStatus");
-            const infoEl = document.getElementById("memberInfo");
             const backLink = document.getElementById("backToIndexBtn");
             if (backLink && activeMemberKey) {
                 backLink.href = "index.html?key=" + encodeURIComponent(activeMemberKey);
             }
 
             if (!activeMemberKey) {
-                statusEl.innerText = "Vui lòng quét QR hoặc mở link thẻ có key thành viên.";
+                statusEl.textContent = "Vui lòng quét QR hoặc mở link thẻ có key thành viên.";
                 return;
             }
 
@@ -315,22 +350,13 @@
             requestJsonp(viewUrl, 15000)
                 .then(function (data) {
                     if (!data || data.status !== "SUCCESS") {
-                        statusEl.innerText = (data && data.message) || "Không tìm thấy thẻ thành viên.";
+                        statusEl.textContent = (data && data.message) || "Không tìm thấy thẻ thành viên.";
                         return;
                     }
-                    statusEl.innerText = "Thẻ thành viên hợp lệ";
-                    const codeText = data.code || data.ma_khach || "";
-                    infoEl.innerHTML = `
-                        <div style="text-align:left;line-height:1.7;">
-                            <div><b>Khách hàng:</b> ${data.name || "Khách"}</div>
-                            ${codeText ? `<div><b>Mã KH:</b> ${codeText}</div>` : ""}
-                            <div><b>Điểm hiện tại:</b> ${data.points ?? 0} điểm</div>
-                        </div>
-                    `;
                     initTetGiftCheck();
                 })
                 .catch(function () {
-                    statusEl.innerText = "Đang gặp sự cố tải thẻ, vui lòng thử lại.";
+                    statusEl.textContent = "Đang gặp sự cố xác thực thẻ, vui lòng thử lại.";
                 });
         });
     })();
