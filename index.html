@@ -1991,7 +1991,7 @@
         if (!k) return;
         const params = new URLSearchParams(window.location.search);
         const isTest = params.get("test_tet_gift") === "1";
-        const target = `voucher.html?key=${encodeURIComponent(k)}${isTest ? "&test_tet_gift=1" : ""}`;
+        const target = `vocher.html?key=${encodeURIComponent(k)}${isTest ? "&test_tet_gift=1" : ""}`;
         window.location.href = target;
       };
     })();
