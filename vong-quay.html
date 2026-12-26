@@ -101,6 +101,7 @@
         const scriptURL = CONFIG.SCRIPT_URL;
         const spinPoints = CONFIG.SPIN_POINTS || 200;
         const TARGET_TIME = new Date('2026-11-27T00:00:00').getTime();
+        const EXPIRE_TIME = new Date('2027-01-01T00:00:00').getTime(); // Qua ngày 01/01/2027 sẽ ngưng vòng quay
         let isProcessing = false;
         let currentClientPoints = 0; 
         let currentCustomerName = ""; 
@@ -148,6 +149,38 @@
         ];
 
         let currentRotation = 0;
+
+        // --- BỔ SUNG: KIỂM TRA HẾT HẠN ---
+        function isWheelExpired() {
+            return new Date().getTime() >= EXPIRE_TIME;
+        }
+
+        function showExpiredUI() {
+            const timerElem = document.getElementById('countdown-timer');
+            if (timerElem) {
+                timerElem.innerHTML = "<span style='color: #d32f2f; font-weight: bold; font-size: 16px;'>VÒNG QUAY ĐÃ HẾT HẠN</span>";
+            }
+
+            const spinBtn = document.getElementById('spinBtn');
+            if (spinBtn) {
+                spinBtn.disabled = true;
+                spinBtn.style.opacity = '0.5';
+                spinBtn.style.cursor = 'not-allowed';
+                spinBtn.innerText = "VÒNG QUAY ĐÃ HẾT HẠN";
+            }
+
+            const testBtn = document.getElementById('testBtn');
+            if (testBtn) {
+                testBtn.disabled = true;
+                testBtn.style.opacity = '0.5';
+                testBtn.style.cursor = 'not-allowed';
+            }
+
+            const resDiv = document.getElementById('result');
+            if (resDiv) {
+                resDiv.innerHTML = "<div class='error' style='text-align:center; font-weight:bold;'>VÒNG QUAY ĐÃ HẾT HẠN</div>";
+            }
+        }
 
         function setTestBtnDisabled(disabled) {
             const testBtn = document.getElementById('testBtn');
@@ -277,6 +310,11 @@
                 phoneGroup.style.display = 'none';
             }
 
+            if (isWheelExpired()) {
+                showExpiredUI();
+                return;
+            }
+
             if (!cleanKey) {
                 display.innerHTML = "❌ Thiếu mã key thành viên!";
                 btn.disabled = true;
@@ -309,6 +347,11 @@
                     const codeLabel = activeCustomerCode ? ` (${activeCustomerCode})` : "";
                     display.innerHTML = `Chào <b>${currentCustomerName}</b>${codeLabel}! Bạn có: <b>${currentClientPoints}</b> điểm`;
 
+                    if (isWheelExpired()) {
+                        showExpiredUI();
+                        return;
+                    }
+
                     btn.disabled = currentClientPoints < spinPoints;
                     btn.innerText = currentClientPoints < spinPoints ? "CHƯA ĐỦ ĐIỂM" : "QUAY NGAY";
                 })
@@ -339,6 +382,11 @@
                 document.getElementById('sub-title').innerText = `Đổi ${spinPoints} điểm còn lại = 1 lượt quay`;
             }
 
+            if (isWheelExpired()) {
+                showExpiredUI();
+                return;
+            }
+
             const urlParams = new URLSearchParams(window.location.search);
             const phoneFromUrl = (urlParams.get('phone') || "").replace(/\D/g, "");
             if (phoneFromUrl) {
@@ -365,6 +413,10 @@
         // Hàm kiểm tra điểm và đồng thời lấy số lần đã quay thật từ Trang tính 1
         function checkPointRealtime() {
             if (isProcessing) return;
+            if (isWheelExpired()) {
+                showExpiredUI();
+                return;
+            }
             if (activeMemberKey) {
                 checkPointByKey(activeMemberKey);
                 return;
@@ -385,6 +437,11 @@
                         
                         display.innerHTML = `Chào <b>${currentCustomerName}</b>! Bạn có: <b>${currentClientPoints}</b> điểm`;
                         
+                        if (isWheelExpired()) {
+                            showExpiredUI();
+                            return;
+                        }
+
                         btn.disabled = currentClientPoints < spinPoints;
                         btn.innerText = currentClientPoints < spinPoints ? "CHƯA ĐỦ ĐIỂM" : "QUAY NGAY";
                         if (currentClientPoints >= spinPoints) {
@@ -418,6 +475,11 @@
 
         // HÀM QUAY THẬT
         function checkAndSpin() {
+            if (isWheelExpired()) {
+                showExpiredUI();
+                alert("VÒNG QUAY ĐÃ HẾT HẠN");
+                return;
+            }
             if (new Date().getTime() < TARGET_TIME) {
                 alert("Vòng quay chưa mở! Vui lòng chờ đến ngày 27/11/2026.");
                 return; 
@@ -505,6 +567,10 @@
                 document.getElementById('pointDisplay').innerHTML = `Số điểm còn lại: <b>${currentClientPoints}</b> điểm`;
                 
                 isProcessing = false;
+                if (isWheelExpired()) {
+                    showExpiredUI();
+                    return;
+                }
                 setTestBtnDisabled(false);
                 btn.disabled = currentClientPoints < spinPoints;
                 btn.innerText = currentClientPoints < spinPoints ? "CHƯA ĐỦ ĐIỂM" : "QUAY NGAY";
@@ -513,6 +579,11 @@
 
         // HÀM QUAY THỬ (Lưu vào LichSuXem, không ảnh hưởng đến số lần quay thật)
         function testSpin() {
+            if (isWheelExpired()) {
+                showExpiredUI();
+                alert("VÒNG QUAY ĐÃ HẾT HẠN");
+                return;
+            }
             const resDiv = document.getElementById('result');
             const btn = document.getElementById('spinBtn');
             const testBtn = document.getElementById('testBtn');
@@ -567,6 +638,10 @@
                 }
 
                 isProcessing = false;
+                if (isWheelExpired()) {
+                    showExpiredUI();
+                    return;
+                }
                 if (testBtn) {
                     testBtn.disabled = false;
                     testBtn.innerText = "QUAY THỬ (KHÔNG TRỪ ĐIỂM)";
@@ -581,6 +656,12 @@
         
             function updateTimer() {
                 const now = new Date().getTime();
+
+                if (now >= EXPIRE_TIME) {
+                    showExpiredUI();
+                    return;
+                }
+
                 const distance = targetDate - now;
         
                 if (distance <= 0) {
