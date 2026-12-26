@@ -836,7 +836,7 @@
                     <button type="button" class="view-card-btn" onclick="window.location.reload()">Xem điểm tích lũy</button>
                 </div>
             `;
-
+            alert("CHÚ Ý: Quý khách vui lòng quy đổi toàn bộ số ly miễn phí theo điểm đổi cũ trước 2027 để đảm bảo quyền lợi tối đa! Quy đổi trong mục lưu điểm đổi cũ.");
             // Phần thêm mới: điền tên món từ resData vào #scanItemsText
             const tenMon = (resData && (resData.items || resData.order_items || resData.menu_names))
                 ? String(resData.items || resData.order_items || resData.menu_names).trim()
@@ -1948,5 +1948,77 @@
         <div id="topupStatusMsg" style="display:none; margin-top:8px; padding:8px; border-radius:8px; font-size:12px; font-weight:600;"></div>
       </div>
     </div>
+<!-- PHẦN HIỂN THỊ HỘP QUÀ VOCHER -->
+    <div id="didiIndexGiftBackdrop" class="didi-index-gift-backdrop" aria-hidden="true">
+      <div class="didi-index-gift-modal">
+        <button type="button" class="didi-index-gift-close" onclick="closeIndexTetGift()">✕</button>
+        <h3 style="margin:0;color:#ffe082;">🧧 LÌ XÌ ĐẦU NĂM DI DI</h3>
+        <p style="margin:8px 0 0;font-size:14px;">Chạm vào hộp quà để nhận voucher Tết!</p>
+        <div class="didi-index-gift-box" onclick="goToVoucherPage()">🎁</div>
+        <button type="button" class="didi-index-gift-btn" onclick="goToVoucherPage()">NHẬN VOUCHER NGAY</button>
+      </div>
+    </div>
+    
+    <script>
+    (function () {
+      const TET_GIFT_DAY = "2026-12-26";
+    
+      function getTodayLocalYMD() {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      }
+    
+      function isTetGiftDay() {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get("test_tet_gift") === "1") return true;
+        return getTodayLocalYMD() === TET_GIFT_DAY;
+      }
+    
+      function resolveKey(overrideKey) {
+        if (overrideKey) return String(overrideKey).trim();
+        const params = new URLSearchParams(window.location.search);
+        const fromUrl = (params.get("key") || params.get("secret_key") || params.get("secret") || "").trim();
+        if (fromUrl) return fromUrl;
+        try {
+          return (sessionStorage.getItem("didi_active_view_key") || localStorage.getItem("didi_last_view_key") || "").trim();
+        } catch (e) {
+          return "";
+        }
+      }
+    
+      // Gọi hàm này ngay sau khi view thẻ thành công (truyền key của khách nếu có)
+      window.showIndexTetGift = function (memberKey) {
+        const k = resolveKey(memberKey);
+        if (!k || !isTetGiftDay()) return;
+        try {
+          sessionStorage.setItem("didi_active_view_key", k);
+          localStorage.setItem("didi_last_view_key", k);
+        } catch (e) {}
+        const backdrop = document.getElementById("didiIndexGiftBackdrop");
+        if (!backdrop) return;
+        backdrop.dataset.memberKey = k;
+        backdrop.classList.add("show");
+        backdrop.setAttribute("aria-hidden", "false");
+      };
+    
+      window.closeIndexTetGift = function () {
+        const backdrop = document.getElementById("didiIndexGiftBackdrop");
+        if (!backdrop) return;
+        backdrop.classList.remove("show");
+        backdrop.setAttribute("aria-hidden", "true");
+      };
+    
+      window.goToVoucherPage = function () {
+        const backdrop = document.getElementById("didiIndexGiftBackdrop");
+        const k = resolveKey(backdrop && backdrop.dataset.memberKey);
+        if (!k) return;
+        const params = new URLSearchParams(window.location.search);
+        const isTest = params.get("test_tet_gift") === "1";
+        const target = `voucher.html?key=${encodeURIComponent(k)}${isTest ? "&test_tet_gift=1" : ""}`;
+        window.location.href = target;
+      };
+    })();
+    </script>
+<!-- PHẦN HIỂN THỊ HỘP QUÀ VOCHER -->
 </body>
 </html>
