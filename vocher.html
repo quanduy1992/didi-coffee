@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <title>DI DI COFFEE - Voucher Tết</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0">
+    <link rel="stylesheet" href="style.css">
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js" async></script>
+    <style>
+        .didi-gift-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(25, 12, 8, 0.72);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
+            padding: 16px;
+        }
+        .didi-gift-backdrop.show { display: flex; }
+
+        .didi-gift-modal {
+            position: relative;
+            width: 100%;
+            max-width: 360px;
+            background: linear-gradient(180deg, #b71c1c 0%, #7f0000 100%);
+            border: 2px solid #fbc02d;
+            border-radius: 20px;
+            padding: 24px 20px;
+            text-align: center;
+            color: #fff8e1;
+            box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+        }
+        .didi-gift-close {
+            position: absolute;
+            top: 10px;
+            right: 12px;
+            background: transparent;
+            border: none;
+            color: #ffe082;
+            font-size: 22px;
+            cursor: pointer;
+        }
+        .didi-gift-box {
+            font-size: 76px;
+            line-height: 1;
+            margin: 14px auto 12px;
+            cursor: pointer;
+            user-select: none;
+            animation: didiGiftShake 1.4s infinite ease-in-out;
+            display: inline-block;
+        }
+        .didi-gift-box.opened { animation: none; transform: scale(1.08); }
+        @keyframes didiGiftShake {
+            0%, 100% { transform: rotate(0deg) scale(1); }
+            15% { transform: rotate(-9deg) scale(1.05); }
+            30% { transform: rotate(9deg) scale(1.05); }
+            45% { transform: rotate(-6deg); }
+            60% { transform: rotate(6deg); }
+        }
+        .didi-voucher-card {
+            display: none;
+            background: #fffdf5;
+            color: #4e342e;
+            border: 2px dashed #d32f2f;
+            border-radius: 14px;
+            padding: 16px 14px;
+            margin-top: 12px;
+        }
+        .didi-voucher-card.show { display: block; }
+        .didi-voucher-code {
+            font-size: 20px;
+            font-weight: 800;
+            color: #b71c1c;
+            letter-spacing: 1px;
+            margin: 8px 0;
+            background: #ffecb3;
+            padding: 8px;
+            border-radius: 8px;
+        }
+        .didi-gift-btn {
+            margin-top: 12px;
+            width: 100%;
+            padding: 11px 14px;
+            border: none;
+            border-radius: 12px;
+            background: #fbc02d;
+            color: #4e342e;
+            font-weight: 800;
+            font-size: 15px;
+            cursor: pointer;
+        }
+        .didi-gift-btn:disabled {
+            opacity: 0.65;
+            cursor: not-allowed;
+        }
+        .didi-gift-error {
+            margin-top: 10px;
+            font-size: 13px;
+            color: #ffe082;
+            min-height: 18px;
+        }
+        .didi-back-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: 100%;
+            margin-top: 14px;
+            padding: 12px 18px;
+            border-radius: 12px;
+            background: #ffffff;
+            color: #b71c1c;
+            border: 2px solid #fbc02d;
+            font-weight: 700;
+            font-size: 15px;
+            text-decoration: none;
+            box-sizing: border-box;
+        }
+    </style>
+</head>
+<body>
+    <div class="card" id="cardView">
+        <h2 id="shopTitle">☕ DI DI COFFEE</h2>
+        <p id="cardStatus" style="color: #8d6e63; font-size: 14px;">Đang tải thẻ thành viên...</p>
+        <div id="memberInfo"></div>
+
+        <a id="backToIndexBtn" href="index.html" onclick="goBackToIndex(event)" class="didi-back-btn">
+            <span>⬅️</span>
+            <span>Quay lại thẻ thành viên</span>
+        </a>
+    </div>
+
+    <!-- Modal hộp quà Tết (chỉ mở khi server xác nhận thẻ chưa nhận trong ngày 01/01/2027) -->
+    <div id="didiGiftBackdrop" class="didi-gift-backdrop" aria-hidden="true">
+        <div class="didi-gift-modal">
+            <button type="button" class="didi-gift-close" onclick="closeTetGiftModal()">✕</button>
+            <h3 style="margin:0;color:#ffe082;">🧧 LÌ XÌ ĐẦU NĂM DI DI</h3>
+            <p id="didiGiftHint" style="margin:8px 0 0;font-size:14px;">Chạm vào hộp quà để nhận 1 voucher Tết!</p>
+
+            <div id="didiGiftBox" class="didi-gift-box" onclick="openTetGiftBox()">🎁</div>
+
+            <div id="didiVoucherCard" class="didi-voucher-card">
+                <div style="font-size:12px;font-weight:700;color:#8d6e63;">VOUCHER TẾT DI DI COFFEE</div>
+                <div id="didiVoucherTitle" style="font-size:18px;font-weight:800;color:#b71c1c;margin-top:4px;"></div>
+                <div id="didiVoucherCode" class="didi-voucher-code"></div>
+                <div id="didiVoucherMeta" style="font-size:12px;color:#5d4037;">Chụp màn hình hoặc đưa quầy để áp dụng.</div>
+            </div>
+
+            <button id="didiGiftActionBtn" type="button" class="didi-gift-btn" onclick="openTetGiftBox()">MỞ HỘP QUÀ</button>
+            <div id="didiGiftError" class="didi-gift-error"></div>
+            <a href="index.html" onclick="goBackToIndex(event)" class="didi-back-btn" style="margin-top:10px;">⬅️ Về trang thẻ</a>
+        </div>
+    </div>
+
+    <script src="config.js"></script>
+    <script>
+    (function () {
+        const TET_GIFT_DAY = "2027-01-01";
+        const scriptURL = (typeof CONFIG !== "undefined" && CONFIG.SCRIPT_URL) ? CONFIG.SCRIPT_URL : "";
+        let activeMemberKey = "";
+        let isClaimingTet = false;
+
+        function requestJsonp(urlStr, timeoutMs) {
+            return new Promise((resolve, reject) => {
+                if (!urlStr) return reject(new Error("Thiếu CONFIG.SCRIPT_URL"));
+                const cbName = "didiVcCb_" + Date.now() + "_" + Math.floor(Math.random() * 100000);
+                const scriptTag = document.createElement("script");
+                let done = false;
+
+                const cleanup = function () {
+                    try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+                    if (scriptTag && scriptTag.parentNode) scriptTag.parentNode.removeChild(scriptTag);
+                };
+
+                const timer = setTimeout(function () {
+                    if (done) return;
+                    done = true;
+                    cleanup();
+                    reject(new Error("JSONP timeout"));
+                }, timeoutMs || 15000);
+
+                window[cbName] = function (data) {
+                    if (done) return;
+                    done = true;
+                    clearTimeout(timer);
+                    cleanup();
+                    resolve(data);
+                };
+
+                const sep = urlStr.indexOf("?") !== -1 ? "&" : "?";
+                scriptTag.src = `${urlStr}${sep}callback=${encodeURIComponent(cbName)}&t=${Date.now()}`;
+                scriptTag.onerror = function () {
+                    if (done) return;
+                    done = true;
+                    clearTimeout(timer);
+                    cleanup();
+                    reject(new Error("JSONP network error"));
+                };
+                document.body.appendChild(scriptTag);
+            });
+        }
+
+        function getTodayLocalYMD() {
+            const d = new Date();
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+        }
+
+        function isTetGiftDay() {
+            const params = new URLSearchParams(window.location.search);
+            if (params.get("test_tet_gift") === "1") return true; // Xóa nhánh này khi lên thật
+            return getTodayLocalYMD() === TET_GIFT_DAY;
+        }
+
+        function resolveMemberKey() {
+            const params = new URLSearchParams(window.location.search);
+            const fromUrl = (params.get("key") || params.get("secret_key") || params.get("secret") || "").trim();
+            if (fromUrl) {
+                try {
+                    sessionStorage.setItem("didi_active_view_key", fromUrl);
+                    localStorage.setItem("didi_last_view_key", fromUrl);
+                } catch (e) {}
+                return fromUrl;
+            }
+            try {
+                return (sessionStorage.getItem("didi_active_view_key") || localStorage.getItem("didi_last_view_key") || "").trim();
+            } catch (e) {
+                return "";
+            }
+        }
+
+        window.goBackToIndex = function (e) {
+            if (e) e.preventDefault();
+            const k = activeMemberKey || resolveMemberKey();
+            window.location.href = k ? ("index.html?key=" + encodeURIComponent(k)) : "index.html";
+        };
+
+        function showTetModal() {
+            const backdrop = document.getElementById("didiGiftBackdrop");
+            if (!backdrop) return;
+            backdrop.classList.add("show");
+            backdrop.setAttribute("aria-hidden", "false");
+        }
+
+        window.closeTetGiftModal = function () {
+            const backdrop = document.getElementById("didiGiftBackdrop");
+            if (!backdrop) return;
+            backdrop.classList.remove("show");
+            backdrop.setAttribute("aria-hidden", "true");
+        };
+
+        function renderVoucherState(voucher, alreadyClaimed) {
+            const box = document.getElementById("didiGiftBox");
+            const card = document.getElementById("didiVoucherCard");
+            const titleEl = document.getElementById("didiVoucherTitle");
+            const codeEl = document.getElementById("didiVoucherCode");
+            const metaEl = document.getElementById("didiVoucherMeta");
+            const hintEl = document.getElementById("didiGiftHint");
+            const btn = document.getElementById("didiGiftActionBtn");
+
+            box.textContent = "🎊";
+            box.classList.add("opened");
+            titleEl.textContent = voucher.title || "Voucher Tết Di Di Coffee";
+            codeEl.textContent = voucher.code || "";
+            card.classList.add("show");
+
+            const usedText = voucher.used ? " (Đã sử dụng tại quầy)" : " (Chưa sử dụng)";
+            metaEl.textContent = `Nhận lúc: ${voucher.claimedAt || TET_GIFT_DAY}${usedText}`;
+            hintEl.textContent = alreadyClaimed
+                ? "Thẻ này đã nhận voucher Tết hôm nay (khóa theo thẻ trên hệ thống)."
+                : "Chúc mừng! Voucher đã được lưu theo thẻ của bạn.";
+
+            btn.disabled = false;
+            btn.textContent = "SAO CHÉP MÃ VOUCHER";
+            btn.onclick = function () {
+                if (navigator.clipboard && navigator.clipboard.writeText && voucher.code) {
+                    navigator.clipboard.writeText(voucher.code).catch(function () {});
+                }
+                btn.textContent = "ĐÃ SAO CHÉP ✓";
+            };
+        }
+
+        window.openTetGiftBox = function () {
+            if (isClaimingTet || !activeMemberKey) return;
+            const errEl = document.getElementById("didiGiftError");
+            const btn = document.getElementById("didiGiftActionBtn");
+            errEl.textContent = "";
+            isClaimingTet = true;
+            btn.disabled = true;
+            btn.textContent = "ĐANG XÁC NHẬN THẺ...";
+
+            const url = `${scriptURL}?action=claim_tet_voucher&date=${encodeURIComponent(TET_GIFT_DAY)}&member=${encodeURIComponent(activeMemberKey)}&key=${encodeURIComponent(activeMemberKey)}`;
+            requestJsonp(url, 15000)
+                .then(function (res) {
+                    if (res && (res.status === "SUCCESS" || res.status === "ALREADY_CLAIMED") && res.voucher) {
+                        renderVoucherState(res.voucher, res.status === "ALREADY_CLAIMED");
+                        if (res.status === "SUCCESS" && typeof confetti === "function") {
+                            confetti({ particleCount: 90, spread: 70, origin: { y: 0.55 } });
+                        }
+                    } else {
+                        errEl.textContent = (res && res.message) || "Không thể nhận voucher lúc này.";
+                        btn.disabled = false;
+                        btn.textContent = "MỞ HỘP QUÀ";
+                    }
+                })
+                .catch(function (err) {
+                    errEl.textContent = "Lỗi kết nối máy chủ: " + (err && err.message ? err.message : "Thử lại sau");
+                    btn.disabled = false;
+                    btn.textContent = "MỞ HỘP QUÀ";
+                })
+                .finally(function () {
+                    isClaimingTet = false;
+                });
+        };
+
+        function initTetGiftCheck() {
+            if (!isTetGiftDay() || !activeMemberKey || !scriptURL) return;
+
+            const checkUrl = `${scriptURL}?action=check_tet_voucher&date=${encodeURIComponent(TET_GIFT_DAY)}&member=${encodeURIComponent(activeMemberKey)}&key=${encodeURIComponent(activeMemberKey)}`;
+            requestJsonp(checkUrl, 15000)
+                .then(function (res) {
+                    if (!res) return;
+                    if (res.status === "ALREADY_CLAIMED" && res.voucher) {
+                        renderVoucherState(res.voucher, true);
+                        showTetModal();
+                    } else if (res.status === "OK" && res.canClaim === true) {
+                        showTetModal();
+                    }
+                })
+                .catch(function () {});
+        }
+
+        window.addEventListener("DOMContentLoaded", function () {
+            if (typeof CONFIG !== "undefined" && CONFIG.SHOP_NAME) {
+                document.getElementById("shopTitle").innerText = "☕ " + CONFIG.SHOP_NAME;
+            }
+
+            activeMemberKey = resolveMemberKey();
+            const statusEl = document.getElementById("cardStatus");
+            const infoEl = document.getElementById("memberInfo");
+            const backLink = document.getElementById("backToIndexBtn");
+            if (backLink && activeMemberKey) {
+                backLink.href = "index.html?key=" + encodeURIComponent(activeMemberKey);
+            }
+
+            if (!activeMemberKey) {
+                statusEl.innerText = "Vui lòng quét QR hoặc mở link thẻ có key thành viên.";
+                return;
+            }
+
+            const viewUrl = `${scriptURL}?action=view&key=${encodeURIComponent(activeMemberKey)}&secret_key=${encodeURIComponent(activeMemberKey)}`;
+            requestJsonp(viewUrl, 15000)
+                .then(function (data) {
+                    if (!data || data.status !== "SUCCESS") {
+                        statusEl.innerText = (data && data.message) || "Không tìm thấy thẻ thành viên.";
+                        return;
+                    }
+                    statusEl.innerText = "Thẻ thành viên hợp lệ";
+                    const codeText = data.code || data.ma_khach || "";
+                    infoEl.innerHTML = `
+                        <div style="text-align:left;line-height:1.7;">
+                            <div><b>Khách hàng:</b> ${data.name || "Khách"}</div>
+                            ${codeText ? `<div><b>Mã KH:</b> ${codeText}</div>` : ""}
+                            <div><b>Điểm hiện tại:</b> ${data.points ?? 0} điểm</div>
+                        </div>
+                    `;
+                    initTetGiftCheck();
+                })
+                .catch(function () {
+                    statusEl.innerText = "Đang gặp sự cố tải thẻ, vui lòng thử lại.";
+                });
+        });
+    })();
+    </script>
+</body>
+</html>
