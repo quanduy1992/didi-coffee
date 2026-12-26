@@ -147,7 +147,6 @@
     <script src="config.js"></script>
     <script>
     (function () {
-        const TET_GIFT_DAY = "2026-12-26";
         const scriptURL = (typeof CONFIG !== "undefined" && CONFIG.SCRIPT_URL) ? CONFIG.SCRIPT_URL : "";
         let activeMemberKey = "";
         let isClaimingTet = false;
@@ -192,17 +191,6 @@
             });
         }
 
-        function getTodayLocalYMD() {
-            const d = new Date();
-            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-        }
-
-        function isTetGiftDay() {
-            const params = new URLSearchParams(window.location.search);
-            if (params.get("test_tet_gift") === "1") return true; // Xóa nhánh này khi lên thật
-            return getTodayLocalYMD() === TET_GIFT_DAY;
-        }
-
         function resolveMemberKey() {
             const params = new URLSearchParams(window.location.search);
             const fromUrl = (params.get("key") || params.get("secret_key") || params.get("secret") || "").trim();
@@ -218,6 +206,19 @@
             } catch (e) {
                 return "";
             }
+        }
+
+        function syncClaimedToLocal(memberKey) {
+            const k = String(memberKey || "").trim().toUpperCase();
+            if (!k) return;
+            try {
+                for (let i = 0; i < localStorage.length; i++) {
+                    const keyName = localStorage.key(i);
+                    if (keyName && keyName.indexOf("didi_tet_voucher_claimed_") === 0 && keyName.endsWith("_" + k)) {
+                        localStorage.setItem(keyName, "1");
+                    }
+                }
+            } catch (e) {}
         }
 
         window.goBackToIndex = function (e) {
@@ -271,10 +272,11 @@
             btn.disabled = true;
             btn.textContent = "ĐANG XÁC NHẬN THẺ...";
 
-            const url = `${scriptURL}?action=claim_tet_voucher&date=${encodeURIComponent(TET_GIFT_DAY)}&member=${encodeURIComponent(activeMemberKey)}&key=${encodeURIComponent(activeMemberKey)}`;
+            const url = `${scriptURL}?action=claim_tet_voucher&member=${encodeURIComponent(activeMemberKey)}&key=${encodeURIComponent(activeMemberKey)}`;
             requestJsonp(url, 15000)
                 .then(function (res) {
                     if (res && (res.status === "SUCCESS" || res.status === "ALREADY_CLAIMED") && res.voucher) {
+                        syncClaimedToLocal(activeMemberKey);
                         renderVoucherDirect(res.voucher);
                         if (res.status === "SUCCESS" && typeof confetti === "function") {
                             confetti({ particleCount: 90, spread: 70, origin: { y: 0.55 } });
@@ -297,16 +299,12 @@
 
         function initTetGiftCheck() {
             const statusEl = document.getElementById("cardStatus");
-            if (!isTetGiftDay()) {
-                statusEl.textContent = "Hôm nay chưa mở chương trình lì xì Tết.";
-                return;
-            }
             if (!activeMemberKey || !scriptURL) {
                 statusEl.textContent = "Thiếu thông tin thẻ để nhận quà.";
                 return;
             }
 
-            const checkUrl = `${scriptURL}?action=check_tet_voucher&date=${encodeURIComponent(TET_GIFT_DAY)}&member=${encodeURIComponent(activeMemberKey)}&key=${encodeURIComponent(activeMemberKey)}`;
+            const checkUrl = `${scriptURL}?action=check_tet_voucher&member=${encodeURIComponent(activeMemberKey)}&key=${encodeURIComponent(activeMemberKey)}`;
             requestJsonp(checkUrl, 15000)
                 .then(function (res) {
                     if (!res) {
@@ -314,6 +312,7 @@
                         return;
                     }
                     if (res.status === "ALREADY_CLAIMED" && res.voucher) {
+                        syncClaimedToLocal(activeMemberKey);
                         renderVoucherDirect(res.voucher);
                     } else if (res.status === "OK" && res.canClaim === true) {
                         hideStatusBanner();
