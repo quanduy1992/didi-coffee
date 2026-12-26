@@ -1936,65 +1936,135 @@
         <button type="button" class="didi-index-gift-btn" onclick="goToVoucherPage()">NHẬN VOUCHER NGAY</button>
       </div>
     </div>
-    
     <script>
-    (function () {
-      const TET_GIFT_DAY = "2026-12-26";
-    
-      function getTodayLocalYMD() {
-        const d = new Date();
-        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-      }
-    
-      function isTetGiftDay() {
-        const params = new URLSearchParams(window.location.search);
-        if (params.get("test_tet_gift") === "1") return true;
-        return getTodayLocalYMD() === TET_GIFT_DAY;
-      }
-    
-      function resolveKey(overrideKey) {
-        if (overrideKey) return String(overrideKey).trim();
-        const params = new URLSearchParams(window.location.search);
-        const fromUrl = (params.get("key") || params.get("secret_key") || params.get("secret") || "").trim();
-        if (fromUrl) return fromUrl;
-        try {
-          return (sessionStorage.getItem("didi_active_view_key") || localStorage.getItem("didi_last_view_key") || "").trim();
-        } catch (e) {
-          return "";
-        }
-      }
-    
-      window.showIndexTetGift = function (memberKey) {
-        const k = resolveKey(memberKey);
-        if (!k || !isTetGiftDay()) return;
-        try {
-          sessionStorage.setItem("didi_active_view_key", k);
-          localStorage.setItem("didi_last_view_key", k);
-        } catch (e) {}
-        const backdrop = document.getElementById("didiIndexGiftBackdrop");
-        if (!backdrop) return;
-        backdrop.dataset.memberKey = k;
-        backdrop.classList.add("show");
-        backdrop.setAttribute("aria-hidden", "false");
-      };
-    
-      window.closeIndexTetGift = function () {
-        const backdrop = document.getElementById("didiIndexGiftBackdrop");
-        if (!backdrop) return;
-        backdrop.classList.remove("show");
-        backdrop.setAttribute("aria-hidden", "true");
-      };
-    
-      window.goToVoucherPage = function () {
-        const backdrop = document.getElementById("didiIndexGiftBackdrop");
-        const k = resolveKey(backdrop && backdrop.dataset.memberKey);
-        if (!k) return;
-        const params = new URLSearchParams(window.location.search);
-        const isTest = params.get("test_tet_gift") === "1";
-        const target = `vocher.html?key=${encodeURIComponent(k)}${isTest ? "&test_tet_gift=1" : ""}`;
-        window.location.href = target;
-      };
-    })();
+        (function () {
+          // Chỉ giữ 1 mốc hiện tại; tới 2028 ông tự sửa start / end tại đây
+          const TET_GIFT_WINDOW = { start: "2026-12-26", end: "2027-01-02" };
+          const CLAIMED_PREFIX = "didi_tet_voucher_claimed_";
+        
+          function getTodayLocalYMD() {
+            const d = new Date();
+            return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+          }
+        
+          function getActiveGiftWindow() {
+            const params = new URLSearchParams(window.location.search);
+            if (params.get("test_tet_gift") === "1") {
+              return { start: "TEST", end: "TEST" };
+            }
+            const today = getTodayLocalYMD();
+            const start = String(TET_GIFT_WINDOW.start || "").trim();
+            const end = String(TET_GIFT_WINDOW.end || start).trim();
+            if (start && today >= start && today <= end) {
+              return { start, end };
+            }
+            return null;
+          }
+        
+          function isTetGiftDay() {
+            return !!getActiveGiftWindow();
+          }
+        
+          function resolveKey(overrideKey) {
+            if (overrideKey) return String(overrideKey).trim();
+            const params = new URLSearchParams(window.location.search);
+            const fromUrl = (params.get("key") || params.get("secret_key") || params.get("secret") || "").trim();
+            if (fromUrl) return fromUrl;
+            try {
+              return (sessionStorage.getItem("didi_active_view_key") || localStorage.getItem("didi_last_view_key") || "").trim();
+            } catch (e) {
+              return "";
+            }
+          }
+        
+          function getWindowTag() {
+            const w = getActiveGiftWindow();
+            if (!w) return "OFF";
+            return `${w.start}_${w.end}`;
+          }
+        
+          function getClaimedStorageKey(memberKey) {
+            return `${CLAIMED_PREFIX}${getWindowTag()}_${String(memberKey || "").trim().toUpperCase()}`;
+          }
+        
+          function hasClaimedLocally(memberKey) {
+            const k = String(memberKey || "").trim();
+            if (!k || !isTetGiftDay()) return false;
+            try {
+              return localStorage.getItem(getClaimedStorageKey(k)) === "1";
+            } catch (e) {
+              return false;
+            }
+          }
+        
+          function markClaimedLocally(memberKey) {
+            const k = String(memberKey || "").trim();
+            if (!k || !isTetGiftDay()) return;
+            try {
+              localStorage.setItem(getClaimedStorageKey(k), "1");
+            } catch (e) {}
+          }
+        
+          function clearClaimedLocally(memberKey) {
+            const k = String(memberKey || "").trim();
+            if (!k) return;
+            try {
+              localStorage.removeItem(getClaimedStorageKey(k));
+            } catch (e) {}
+          }
+        
+          function getGiftBackdrop() {
+            const list = document.querySelectorAll("#didiIndexGiftBackdrop");
+            return list.length ? list[list.length - 1] : null;
+          }
+        
+          window.markTetVoucherClaimed = function (memberKey) {
+            const k = resolveKey(memberKey);
+            if (!k) return;
+            markClaimedLocally(k);
+            window.closeIndexTetGift();
+          };
+        
+          window.showIndexTetGift = function (memberKey) {
+            const k = resolveKey(memberKey);
+            const params = new URLSearchParams(window.location.search);
+            if (params.get("reset_tet_gift") === "1" && k) {
+              clearClaimedLocally(k);
+            }
+            if (!k || !isTetGiftDay() || hasClaimedLocally(k)) return;
+        
+            try {
+              sessionStorage.setItem("didi_active_view_key", k);
+              localStorage.setItem("didi_last_view_key", k);
+            } catch (e) {}
+        
+            const backdrop = getGiftBackdrop();
+            if (!backdrop) return;
+            backdrop.dataset.memberKey = k;
+            backdrop.classList.add("show");
+            backdrop.setAttribute("aria-hidden", "false");
+          };
+        
+          window.closeIndexTetGift = function () {
+            const backdrop = getGiftBackdrop();
+            if (!backdrop) return;
+            backdrop.classList.remove("show");
+            backdrop.setAttribute("aria-hidden", "true");
+          };
+        
+          window.goToVoucherPage = function () {
+            const backdrop = getGiftBackdrop();
+            const k = resolveKey(backdrop && backdrop.dataset.memberKey);
+            if (!k) return;
+        
+            markClaimedLocally(k);
+            window.closeIndexTetGift();
+        
+            const params = new URLSearchParams(window.location.search);
+            const isTest = params.get("test_tet_gift") === "1";
+            window.location.href = `voucher.html?key=${encodeURIComponent(k)}${isTest ? "&test_tet_gift=1" : ""}`;
+          };
+        })();
     </script>
 <!-- PHẦN HIỂN THỊ HỘP QUÀ VOCHER -->
 </body>
