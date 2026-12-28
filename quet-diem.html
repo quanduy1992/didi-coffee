@@ -6,7 +6,8 @@
   <title>DI DI COFFEE - Quầy Quét QR Tích Điểm</title>
   <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
   <script src="config.js"></script>
-  <link rel="stylesheet" href="style-index.css">
+  <script src="customer-suggest.js"></script>
+  <link rel="stylesheet" href="style-quetdiem.css">
 </head>
 <body>
 
@@ -51,12 +52,12 @@
 
       <div class="test-row">
         <div class="manual-suggest-wrap">
-          <input type="text" id="manualCodeInput" class="text-input" placeholder="Gõ tên, 3 số cuối SĐT hoặc mã DI-..." autocomplete="off" />
+          <input type="text" id="manualCodeInput" class="text-input" placeholder="Nhập mã / SĐT khách thủ công..." autocomplete="off" />
           <div class="customer-suggest-list" id="customerSuggestList" role="listbox"></div>
         </div>
         <button class="btn-primary" id="btnManualSubmit">⚡ Cộng điểm</button>
       </div>
-      <div class="suggest-helper-row">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:var(--muted);">
         <span id="customerCountText">Đang tải danh sách khách...</span>
         <button type="button" class="btn-mini" id="btnSyncCustomers">🔄 Nạp DS</button>
       </div>
@@ -113,8 +114,7 @@
   <script>
     // --- LẤY URL TỪ CONFIG.JS & KEY TỪ LOCALSTORAGE ---
     const STORAGE_KEY = "didi_qr_scanner_cfg_v2";
-    const CFG = (typeof CONFIG !== "undefined" && CONFIG) ? CONFIG : {};
-    const SCRIPT_URL_FROM_CONFIG = (CFG.SCRIPT_URL) ? CFG.SCRIPT_URL.trim() : "";
+    const SCRIPT_URL_FROM_CONFIG = (typeof CONFIG !== "undefined" && CONFIG.SCRIPT_URL) ? CONFIG.SCRIPT_URL.trim() : "";
 
     let config = {
       secretKey: "",
@@ -150,6 +150,16 @@
     const syncBadge = document.getElementById("syncBadge");
     const historyList = document.getElementById("historyList");
     const btnStopCam = document.getElementById("btnStopCam");
+
+    const suggestApi = (typeof DiDiSuggest !== "undefined")
+      ? DiDiSuggest.attach({
+          inputId: "manualCodeInput",
+          listId: "customerSuggestList",
+          countId: "customerCountText",
+          syncBtnId: "btnSyncCustomers",
+          getHistory: () => historyLogs
+        })
+      : null;
 
     // --- KHỞI TẠO CÁC NÚT SỐ 1-10 ---
     for (let i = 1; i <= 10; i++) {
@@ -200,7 +210,8 @@
 
     // --- TRÍCH XUẤT MÃ KHÁCH TỪ QR ---
     function extractCustomerKey(rawText) {
-      const text = (rawText || "").trim();
+      const parenMatch = String(rawText || "").match(/\(([A-Za-z0-9_-]+)\)\s*$/);
+      const text = (parenMatch ? parenMatch[1] : (rawText || "")).trim();
       if (!text) return "";
       try {
         if (text.startsWith("http://") || text.startsWith("https://")) {
@@ -214,265 +225,9 @@
       return text.toUpperCase().trim();
     }
 
-    // --- GỢI Ý KHÁCH HÀNG (LUỒNG GET_ORDER_INIT + CACHE + LỊCH SỬ CA) ---
-    const CUSTOMER_CACHE_KEY = "didi_qr_customer_cache_v1";
-    const manualCodeInputEl = document.getElementById("manualCodeInput");
-    const customerSuggestListEl = document.getElementById("customerSuggestList");
-    const customerCountTextEl = document.getElementById("customerCountText");
-    let customerCache = {};
-    let suggestActiveIndex = -1;
-    let isLoadingCustomers = false;
-
-    try {
-      const parsedCache = JSON.parse(localStorage.getItem(CUSTOMER_CACHE_KEY));
-      if (parsedCache && typeof parsedCache === "object") customerCache = parsedCache;
-    } catch (e) {}
-
-    (function seedConfigCustomers() {
-      const list = CFG.CUSTOMER_LIST || CFG.CUSTOMERS || [];
-      if (!Array.isArray(list)) return;
-      list.forEach(item => {
-        if (!item) return;
-        const code = String(item.code || item.key || item.ma_khach || item.ma || item.id || "").toUpperCase().trim();
-        if (!code) return;
-        upsertCustomerSuggestion({
-          code,
-          name: item.name || item.ten || code,
-          phone: item.phone || item.sdt || "",
-          points: item.points ?? item.diem,
-          tk: item.tk,
-          isVip: Boolean(item.isVip || String(item.vip || "").toUpperCase() === "VIP")
-        });
-      });
-    })();
-
-    function saveCustomerCache() {
-      try {
-        localStorage.setItem(CUSTOMER_CACHE_KEY, JSON.stringify(customerCache));
-      } catch (e) {}
-    }
-
-    function updateCustomerCountLabel() {
-      if (!customerCountTextEl) return;
-      const total = Object.keys(customerCache).length;
-      if (isLoadingCustomers) {
-        customerCountTextEl.textContent = "Đang tải danh sách khách...";
-      } else if (total > 0) {
-        customerCountTextEl.textContent = `✓ Đã nạp ${total} khách (gõ tên / SĐT / mã để chọn)`;
-      } else {
-        customerCountTextEl.textContent = "Chưa có danh sách khách — bấm Nạp DS";
-      }
-    }
-
-    function upsertCustomerSuggestion(raw) {
-      if (!raw) return;
-      const normCode = String(raw.code || raw.key || raw.ma_khach || raw.ma || "").toUpperCase().trim();
-      if (!normCode) return;
-      const prev = customerCache[normCode] || {};
-      const ptsNum = (raw.points !== undefined && raw.points !== null && !Number.isNaN(Number(raw.points)))
-        ? Number(raw.points)
-        : (prev.points ?? null);
-      const tkNum = (raw.tk !== undefined && raw.tk !== null && !Number.isNaN(Number(raw.tk)))
-        ? Number(raw.tk)
-        : (prev.tk ?? null);
-      const vipFlag = (typeof raw.isVip === "boolean")
-        ? raw.isVip
-        : (raw.vip !== undefined ? String(raw.vip).toUpperCase() === "VIP" : Boolean(prev.isVip));
-
-      customerCache[normCode] = {
-        code: normCode,
-        name: String(raw.name || raw.ten || prev.name || normCode).trim(),
-        phone: String(raw.phone || raw.sdt || prev.phone || "").trim(),
-        points: ptsNum,
-        tk: tkNum,
-        isVip: vipFlag,
-        updatedAt: Date.now()
-      };
-      saveCustomerCache();
-    }
-
-    function stripVietnameseTone(str) {
-      return String(str || "")
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .replace(/đ/g, "d")
-        .replace(/Đ/g, "D")
-        .toLowerCase();
-    }
-
-    function getCustomerCandidates(queryText) {
-      const merged = Object.assign({}, customerCache);
-      historyLogs.forEach(h => {
-        const c = (h.code || "").toUpperCase().trim();
-        if (!c) return;
-        if (!merged[c]) {
-          merged[c] = { code: c, name: h.name || c, phone: "", points: h.total, tk: null, isVip: false, updatedAt: 0 };
-        } else if (typeof h.total === "number") {
-          merged[c].points = h.total;
-        }
-      });
-
-      const qRaw = String(queryText || "").trim();
-      const qNoTone = stripVietnameseTone(qRaw);
-      const qDigits = qRaw.replace(/\D/g, "");
-
-      return Object.values(merged)
-        .filter(item => {
-          if (!qNoTone) return true;
-          const codeMatch = stripVietnameseTone(item.code).includes(qNoTone);
-          const nameMatch = stripVietnameseTone(item.name).includes(qNoTone);
-          const phoneDigits = String(item.phone || "").replace(/\D/g, "");
-          const phoneMatch = qDigits ? phoneDigits.includes(qDigits) : false;
-          return codeMatch || nameMatch || phoneMatch;
-        })
-        .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
-        .slice(0, 12);
-    }
-
-    function renderCustomerSuggestions(queryText) {
-      if (!customerSuggestListEl) return;
-      const items = getCustomerCandidates(queryText);
-      suggestActiveIndex = -1;
-
-      if (!items.length) {
-        customerSuggestListEl.innerHTML = `<div class="customer-suggest-empty">${isLoadingCustomers ? "Đang tải danh sách khách..." : "Không tìm thấy khách phù hợp."}</div>`;
-        customerSuggestListEl.classList.add("open");
-        return;
-      }
-
-      customerSuggestListEl.innerHTML = items.map((item, idx) => {
-        const ptsLabel = (item.points !== null && typeof item.points !== "undefined")
-          ? `${Math.round(Number(item.points) * 100) / 100} điểm`
-          : "— điểm";
-        const tkLabel = (item.tk !== null && typeof item.tk !== "undefined")
-          ? ` • TK: ${Number(item.tk).toLocaleString("vi-VN")}đ`
-          : "";
-        const phoneLabel = item.phone ? ` • SĐT: ${item.phone}` : "";
-        const vipTag = item.isVip ? " • VIP" : "";
-        return `
-          <div class="customer-suggest-item" data-index="${idx}" data-code="${item.code}">
-            <div>
-              <div class="customer-suggest-name">${item.name} (${item.code})</div>
-              <div class="customer-suggest-meta">${ptsLabel}${vipTag}${phoneLabel}${tkLabel}</div>
-            </div>
-            <div class="customer-suggest-badge">${item.code}</div>
-          </div>
-        `;
-      }).join("");
-
-      customerSuggestListEl.querySelectorAll(".customer-suggest-item").forEach(el => {
-        el.addEventListener("mousedown", (e) => {
-          e.preventDefault();
-          const chosenCode = el.dataset.code || "";
-          const info = customerCache[chosenCode];
-          manualCodeInputEl.value = info && info.name && info.name !== chosenCode
-            ? `${info.name} (${chosenCode})`
-            : chosenCode;
-          closeCustomerSuggestions();
-        });
-      });
-
-      customerSuggestListEl.classList.add("open");
-    }
-
-    function closeCustomerSuggestions() {
-      if (customerSuggestListEl) customerSuggestListEl.classList.remove("open");
-      suggestActiveIndex = -1;
-    }
-
-    function syncCustomersFromScript() {
-      if (!SCRIPT_URL_FROM_CONFIG || isLoadingCustomers) return;
-      isLoadingCustomers = true;
-      updateCustomerCountLabel();
-      const cbName = "didiCustInitCb_" + Date.now() + "_" + Math.floor(Math.random() * 100000);
-      const s = document.createElement("script");
-      const done = () => {
-        isLoadingCustomers = false;
-        updateCustomerCountLabel();
-        if (s.parentNode) s.parentNode.removeChild(s);
-        try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
-      };
-      const tid = setTimeout(done, 12000);
-      window[cbName] = function(res) {
-        clearTimeout(tid);
-        done();
-        const rows = (res && res.status === "SUCCESS" && Array.isArray(res.customers))
-          ? res.customers
-          : ((res && (res.customers || res.data || res.list)) || []);
-        if (Array.isArray(rows) && rows.length) {
-          rows.forEach(r => {
-            if (!r) return;
-            upsertCustomerSuggestion({
-              code: r.key || r.code || r.ma || r.ma_khach,
-              name: r.name || r.ten,
-              phone: r.phone || r.sdt,
-              points: r.points ?? r.diem,
-              tk: r.tk,
-              isVip: Boolean(r.isVip || String(r.vip || "").toUpperCase() === "VIP")
-            });
-          });
-          updateCustomerCountLabel();
-          if (document.activeElement === manualCodeInputEl) {
-            renderCustomerSuggestions(manualCodeInputEl.value);
-          }
-        }
-      };
-      const params = new URLSearchParams({
-        action: "get_order_init",
-        secret_key: config.secretKey || "",
-        callback: cbName,
-        t: String(Date.now())
-      });
-      s.src = SCRIPT_URL_FROM_CONFIG + (SCRIPT_URL_FROM_CONFIG.includes("?") ? "&" : "?") + params.toString();
-      s.onerror = done;
-      document.body.appendChild(s);
-    }
-
-    if (manualCodeInputEl) {
-      manualCodeInputEl.addEventListener("focus", () => renderCustomerSuggestions(manualCodeInputEl.value));
-      manualCodeInputEl.addEventListener("input", () => renderCustomerSuggestions(manualCodeInputEl.value));
-      manualCodeInputEl.addEventListener("blur", () => setTimeout(closeCustomerSuggestions, 140));
-      manualCodeInputEl.addEventListener("keydown", (e) => {
-        if (!customerSuggestListEl || !customerSuggestListEl.classList.contains("open")) return;
-        const rows = Array.from(customerSuggestListEl.querySelectorAll(".customer-suggest-item"));
-        if (!rows.length) return;
-        if (e.key === "ArrowDown") {
-          e.preventDefault();
-          suggestActiveIndex = (suggestActiveIndex + 1) % rows.length;
-        } else if (e.key === "ArrowUp") {
-          e.preventDefault();
-          suggestActiveIndex = (suggestActiveIndex - 1 + rows.length) % rows.length;
-        } else if (e.key === "Enter" && suggestActiveIndex >= 0) {
-          e.preventDefault();
-          const chosenCode = rows[suggestActiveIndex].dataset.code || "";
-          const info = customerCache[chosenCode];
-          manualCodeInputEl.value = info && info.name && info.name !== chosenCode
-            ? `${info.name} (${chosenCode})`
-            : chosenCode;
-          closeCustomerSuggestions();
-          return;
-        } else if (e.key === "Escape") {
-          closeCustomerSuggestions();
-          return;
-        } else {
-          return;
-        }
-        rows.forEach((r, i) => r.classList.toggle("active", i === suggestActiveIndex));
-      });
-    }
-
-    const btnSyncCustomersEl = document.getElementById("btnSyncCustomers");
-    if (btnSyncCustomersEl) {
-      btnSyncCustomersEl.addEventListener("click", () => {
-        syncCustomersFromScript();
-        renderCustomerSuggestions(manualCodeInputEl ? manualCodeInputEl.value : "");
-      });
-    }
-
     // --- GỬI DỮ LIỆU LÊN GOOGLE APPS SCRIPT BẰNG JSONP ---
     function sendPointsToSheet(rawQrText) {
-      const parenMatch = String(rawQrText || "").match(/\(([A-Za-z0-9_-]+)\)\s*$/);
-      const keyKhach = extractCustomerKey(parenMatch ? parenMatch[1] : rawQrText);
+      const keyKhach = extractCustomerKey(rawQrText);
       if (!keyKhach) return;
 
       const now = Date.now();
@@ -519,13 +274,9 @@
         if (res && res.status === "SUCCESS" && res.mode !== "VIEW") {
           playBeep(true);
           const totalPts = Number(res.points) || qtyToSend;
-          upsertCustomerSuggestion({
-            code: keyKhach,
-            name: res.name,
-            points: totalPts,
-            tk: res.tk,
-            isVip: res.vip === "VIP"
-          });
+          if (typeof DiDiSuggest !== "undefined") {
+            DiDiSuggest.upsert({ code: keyKhach, name: res.name, points: totalPts, tk: res.tk, isVip: res.vip === "VIP" });
+          }
           updateStatus(
             "success",
             `✅ Đã cộng +${qtyToSend} điểm cho ${keyKhach}`,
@@ -700,12 +451,12 @@
       lastScanCode = "";
       sendPointsToSheet(val);
       inputEl.value = "";
-      closeCustomerSuggestions();
+      if (suggestApi) suggestApi.close();
     }
 
     document.getElementById("btnManualSubmit").addEventListener("click", submitManualCode);
     document.getElementById("manualCodeInput").addEventListener("keydown", (e) => {
-      if (e.key === "Enter" && suggestActiveIndex < 0) {
+      if (e.key === "Enter" && (!suggestApi || suggestApi.activeIndex() < 0)) {
         e.preventDefault();
         submitManualCode();
       }
@@ -726,13 +477,10 @@
       config.secretKey = document.getElementById("cfgSecretKey").value.trim();
       config.cooldownSec = Math.max(1, parseInt(document.getElementById("cfgCooldown").value, 10) || 4);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
-      syncCustomersFromScript();
+      if (suggestApi) suggestApi.sync();
       document.getElementById("configModal").classList.remove("open");
       updateStatus("success", "✅ Đã lưu mã bảo mật", "Sẵn sàng quét và lưu điểm thẳng vào Google Sheet.", "Sẵn sàng");
     });
-
-    updateCustomerCountLabel();
-    syncCustomersFromScript();
   </script>
 </body>
 </html>
