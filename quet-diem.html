@@ -6,8 +6,21 @@
   <title>DI DI COFFEE - Quầy Quét QR Tích Điểm</title>
   <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
   <script src="config.js"></script>
-  <script src="customer-suggest.js"></script>
   <link rel="stylesheet" href="style-quetdiem.css">
+  <style>
+    .manual-suggest-wrap{position:relative;flex:1;min-width:0}
+    .manual-suggest-wrap .text-input{width:100%;box-sizing:border-box}
+    .customer-suggest-list{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:60;background:#fff;border:1px solid rgba(0,0,0,.14);border-radius:10px;box-shadow:0 10px 26px rgba(0,0,0,.14);max-height:230px;overflow-y:auto;display:none}
+    .customer-suggest-list.open{display:block}
+    .customer-suggest-item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 11px;cursor:pointer;border-bottom:1px solid rgba(0,0,0,.06);font-size:13px}
+    .customer-suggest-item:last-child{border-bottom:none}
+    .customer-suggest-item:hover,.customer-suggest-item.active{background:#fdf3e7}
+    .customer-suggest-name{font-weight:700;color:#2c1810}
+    .customer-suggest-meta{font-size:11.5px;color:#6b5b52;white-space:nowrap}
+    .customer-suggest-badge{font-weight:800;font-size:12px;color:#166534;background:#e7f6ec;padding:3px 7px;border-radius:6px;white-space:nowrap}
+    .customer-suggest-empty{padding:9px 11px;font-size:12px;color:#777}
+    .suggest-helper-row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:var(--muted,#6b5b52)}
+  </style>
 </head>
 <body>
 
@@ -52,13 +65,13 @@
 
       <div class="test-row">
         <div class="manual-suggest-wrap">
-          <input type="text" id="manualCodeInput" class="text-input" placeholder="Nhập mã / SĐT khách thủ công..." autocomplete="off" />
+          <input type="text" id="manualCodeInput" class="text-input" placeholder="Nhập mã / SĐT / tên khách thủ công..." autocomplete="off" />
           <div class="customer-suggest-list" id="customerSuggestList" role="listbox"></div>
         </div>
         <button class="btn-primary" id="btnManualSubmit">⚡ Cộng điểm</button>
       </div>
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:var(--muted);">
-        <span id="customerCountText">Đang tải danh sách khách...</span>
+      <div class="suggest-helper-row">
+        <span id="customerCountText">Chưa có DS khách — bấm Nạp DS</span>
         <button type="button" class="btn-mini" id="btnSyncCustomers">🔄 Nạp DS</button>
       </div>
     </section>
@@ -114,7 +127,14 @@
   <script>
     // --- LẤY URL TỪ CONFIG.JS & KEY TỪ LOCALSTORAGE ---
     const STORAGE_KEY = "didi_qr_scanner_cfg_v2";
-    const SCRIPT_URL_FROM_CONFIG = (typeof CONFIG !== "undefined" && CONFIG.SCRIPT_URL) ? CONFIG.SCRIPT_URL.trim() : "";
+    const CACHE_KEY_SCAN = "didi_qr_scan_customers_v1";
+
+    function getScriptUrl() {
+      const cfg = (typeof CONFIG !== "undefined" && CONFIG) ? CONFIG : {};
+      return String(cfg.SCRIPT_URL || cfg.scriptUrl || cfg.apiUrl || "").trim();
+    }
+
+    const SCRIPT_URL_FROM_CONFIG = getScriptUrl();
 
     let config = {
       secretKey: "",
@@ -150,16 +170,182 @@
     const syncBadge = document.getElementById("syncBadge");
     const historyList = document.getElementById("historyList");
     const btnStopCam = document.getElementById("btnStopCam");
+    const manualCodeInput = document.getElementById("manualCodeInput");
+    const suggestList = document.getElementById("customerSuggestList");
+    const customerCountText = document.getElementById("customerCountText");
+    const btnSyncCustomers = document.getElementById("btnSyncCustomers");
 
-    const suggestApi = (typeof DiDiSuggest !== "undefined")
-      ? DiDiSuggest.attach({
-          inputId: "manualCodeInput",
-          listId: "customerSuggestList",
-          countId: "customerCountText",
-          syncBtnId: "btnSyncCustomers",
-          getHistory: () => historyLogs
-        })
-      : null;
+    // --- GỢI Ý KHÁCH HÀNG RIÊNG CHO TRANG QUÉT ĐIỂM ---
+    let scanCustomers = {};
+    let isLoadingScanCustomers = false;
+    let suggestActiveIdx = -1;
+
+    try {
+      const cached = JSON.parse(localStorage.getItem(CACHE_KEY_SCAN));
+      if (cached && typeof cached === "object") scanCustomers = cached;
+    } catch (e) {}
+
+    function saveScanCustomers() {
+      try { localStorage.setItem(CACHE_KEY_SCAN, JSON.stringify(scanCustomers)); } catch (e) {}
+    }
+
+    function stripTone(str) {
+      return String(str || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/đ/g, "d").replace(/Đ/g, "D")
+        .toLowerCase();
+    }
+
+    function upsertScanCustomer(raw) {
+      if (!raw) return;
+      const code = String(raw.code || raw.key || raw.ma_khach || raw.ma || "").toUpperCase().trim();
+      if (!code) return;
+      const prev = scanCustomers[code] || {};
+      const pts = (raw.points !== undefined && raw.points !== null && !Number.isNaN(Number(raw.points)))
+        ? Number(raw.points) : (prev.points ?? null);
+      scanCustomers[code] = {
+        code,
+        name: String(raw.name || raw.ten || prev.name || code).trim(),
+        phone: String(raw.phone || raw.sdt || prev.phone || "").trim(),
+        points: pts,
+        updatedAt: Date.now()
+      };
+      saveScanCustomers();
+    }
+
+    function updateScanCustomerCount(reason) {
+      const n = Object.keys(scanCustomers).length;
+      if (isLoadingScanCustomers) {
+        customerCountText.textContent = "Đang tải danh sách khách...";
+      } else if (reason === "no_url") {
+        customerCountText.textContent = "⚠️ Thiếu SCRIPT_URL trong config.js";
+      } else if (reason === "error") {
+        customerCountText.textContent = "❌ Lỗi kết nối DS — kiểm tra Script/Key";
+      } else if (reason === "timeout") {
+        customerCountText.textContent = "⚠️ Quá giờ tải DS — bấm Nạp DS lại";
+      } else {
+        customerCountText.textContent = n > 0
+          ? `✓ Đã nạp ${n} khách (gõ tên / SĐT / mã)`
+          : "Chưa có DS khách — bấm Nạp DS";
+      }
+    }
+
+    function closeSuggestList() {
+      suggestList.classList.remove("open");
+      suggestActiveIdx = -1;
+    }
+
+    function renderSuggestList(query) {
+      const merged = Object.assign({}, scanCustomers);
+      historyLogs.forEach(h => {
+        const c = String(h.code || "").toUpperCase().trim();
+        if (c && !merged[c]) merged[c] = { code: c, name: h.name || c, phone: "", points: h.total, updatedAt: 0 };
+      });
+      const q = String(query || "").trim();
+      const qNoTone = stripTone(q);
+      const qDigits = q.replace(/\D/g, "");
+      const items = Object.values(merged).filter(it => {
+        if (!qNoTone) return true;
+        const ph = String(it.phone || "").replace(/\D/g, "");
+        return stripTone(it.code).includes(qNoTone) || stripTone(it.name).includes(qNoTone) || (qDigits && ph.includes(qDigits));
+      }).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 12);
+
+      suggestActiveIdx = -1;
+      if (!items.length) {
+        suggestList.innerHTML = `<div class="customer-suggest-empty">${isLoadingScanCustomers ? "Đang tải..." : "Không tìm thấy khách phù hợp."}</div>`;
+        suggestList.classList.add("open");
+        return;
+      }
+      suggestList.innerHTML = items.map((it, i) => {
+        const pts = (it.points !== null && it.points !== undefined) ? `${it.points}đ` : "—đ";
+        const ph = it.phone ? ` • ${it.phone}` : "";
+        return `<div class="customer-suggest-item" data-i="${i}" data-code="${it.code}">
+          <div><div class="customer-suggest-name">${it.name} (${it.code})</div><div class="customer-suggest-meta">${pts}${ph}</div></div>
+          <div class="customer-suggest-badge">${it.code}</div>
+        </div>`;
+      }).join("");
+      suggestList.querySelectorAll(".customer-suggest-item").forEach(el => {
+        el.addEventListener("mousedown", e => {
+          e.preventDefault();
+          const code = el.dataset.code || "";
+          const info = scanCustomers[code];
+          manualCodeInput.value = (info && info.name && info.name !== code) ? `${info.name} (${code})` : code;
+          closeSuggestList();
+        });
+      });
+      suggestList.classList.add("open");
+    }
+
+    function loadScanCustomers(force) {
+      const scriptUrl = getScriptUrl();
+      if (!scriptUrl) { updateScanCustomerCount("no_url"); return; }
+      if (isLoadingScanCustomers && !force) return;
+
+      isLoadingScanCustomers = true;
+      updateScanCustomerCount();
+      if (btnSyncCustomers) { btnSyncCustomers.disabled = true; btnSyncCustomers.textContent = "⏳ Đang nạp..."; }
+
+      const cb = "didiScanCustCb_" + Date.now() + "_" + Math.floor(Math.random() * 1e5);
+      const s = document.createElement("script");
+      let done = false;
+      const finish = (reason) => {
+        if (done) return;
+        done = true;
+        isLoadingScanCustomers = false;
+        clearTimeout(tid);
+        if (s.parentNode) s.parentNode.removeChild(s);
+        try { delete window[cb]; } catch (e) { window[cb] = undefined; }
+        if (btnSyncCustomers) { btnSyncCustomers.disabled = false; btnSyncCustomers.textContent = "🔄 Nạp DS"; }
+        updateScanCustomerCount(reason);
+        if (document.activeElement === manualCodeInput) renderSuggestList(manualCodeInput.value);
+      };
+      const tid = setTimeout(() => finish("timeout"), 12000);
+      window[cb] = function(res) {
+        const rows = (res && res.status === "SUCCESS" && Array.isArray(res.customers))
+          ? res.customers : ((res && (res.customers || res.data || res.list)) || []);
+        if (Array.isArray(rows)) {
+          rows.forEach(r => r && upsertScanCustomer({
+            code: r.key || r.code || r.ma || r.ma_khach,
+            name: r.name || r.ten,
+            phone: r.phone || r.sdt,
+            points: r.points ?? r.diem
+          }));
+        }
+        finish(Array.isArray(rows) && rows.length ? "ok" : "empty");
+      };
+      const qs = new URLSearchParams({ action: "get_order_init", secret_key: config.secretKey || "", callback: cb, t: String(Date.now()) });
+      s.src = scriptUrl + (scriptUrl.includes("?") ? "&" : "?") + qs.toString();
+      s.onerror = () => finish("error");
+      document.body.appendChild(s);
+    }
+
+    manualCodeInput.addEventListener("focus", () => renderSuggestList(manualCodeInput.value));
+    manualCodeInput.addEventListener("input", () => renderSuggestList(manualCodeInput.value));
+    manualCodeInput.addEventListener("blur", () => setTimeout(closeSuggestList, 140));
+    manualCodeInput.addEventListener("keydown", (e) => {
+      if (suggestList.classList.contains("open")) {
+        const rows = Array.from(suggestList.querySelectorAll(".customer-suggest-item"));
+        if (rows.length) {
+          if (e.key === "ArrowDown") { e.preventDefault(); suggestActiveIdx = (suggestActiveIdx + 1) % rows.length; rows.forEach((r, i) => r.classList.toggle("active", i === suggestActiveIdx)); return; }
+          if (e.key === "ArrowUp") { e.preventDefault(); suggestActiveIdx = (suggestActiveIdx - 1 + rows.length) % rows.length; rows.forEach((r, i) => r.classList.toggle("active", i === suggestActiveIdx)); return; }
+          if (e.key === "Enter" && suggestActiveIdx >= 0) {
+            e.preventDefault();
+            const code = rows[suggestActiveIdx].dataset.code || "";
+            const info = scanCustomers[code];
+            manualCodeInput.value = (info && info.name && info.name !== code) ? `${info.name} (${code})` : code;
+            closeSuggestList();
+            return;
+          }
+          if (e.key === "Escape") { closeSuggestList(); return; }
+        }
+      }
+      if (e.key === "Enter") {
+        e.preventDefault();
+        submitManualCode();
+      }
+    });
+    btnSyncCustomers.addEventListener("click", () => loadScanCustomers(true));
 
     // --- KHỞI TẠO CÁC NÚT SỐ 1-10 ---
     for (let i = 1; i <= 10; i++) {
@@ -240,7 +426,8 @@
       const qtyToSend = currentQty;
       setQuantity(1);
 
-      if (!SCRIPT_URL_FROM_CONFIG) {
+      const scriptUrl = getScriptUrl() || SCRIPT_URL_FROM_CONFIG;
+      if (!scriptUrl) {
         playBeep(false);
         updateStatus("error", "❌ Thiếu SCRIPT_URL trong config.js", "Kiểm tra lại file config.js đặt cùng thư mục.", "Lỗi config.js");
         return;
@@ -274,9 +461,7 @@
         if (res && res.status === "SUCCESS" && res.mode !== "VIEW") {
           playBeep(true);
           const totalPts = Number(res.points) || qtyToSend;
-          if (typeof DiDiSuggest !== "undefined") {
-            DiDiSuggest.upsert({ code: keyKhach, name: res.name, points: totalPts, tk: res.tk, isVip: res.vip === "VIP" });
-          }
+          upsertScanCustomer({ code: keyKhach, name: res.name, points: totalPts });
           updateStatus(
             "success",
             `✅ Đã cộng +${qtyToSend} điểm cho ${keyKhach}`,
@@ -303,7 +488,7 @@
         callback: callbackName
       });
 
-      scriptTag.src = SCRIPT_URL_FROM_CONFIG + (SCRIPT_URL_FROM_CONFIG.includes("?") ? "&" : "?") + params.toString();
+      scriptTag.src = scriptUrl + (scriptUrl.includes("?") ? "&" : "?") + params.toString();
       scriptTag.onerror = function() {
         if (isDone) return;
         isDone = true;
@@ -445,22 +630,15 @@
 
     // --- NHẬP TAY ---
     function submitManualCode() {
-      const inputEl = document.getElementById("manualCodeInput");
-      const val = inputEl.value;
+      const val = manualCodeInput.value;
       if (!val.trim()) return;
       lastScanCode = "";
       sendPointsToSheet(val);
-      inputEl.value = "";
-      if (suggestApi) suggestApi.close();
+      manualCodeInput.value = "";
+      closeSuggestList();
     }
 
     document.getElementById("btnManualSubmit").addEventListener("click", submitManualCode);
-    document.getElementById("manualCodeInput").addEventListener("keydown", (e) => {
-      if (e.key === "Enter" && (!suggestApi || suggestApi.activeIndex() < 0)) {
-        e.preventDefault();
-        submitManualCode();
-      }
-    });
 
     // --- MODAL NHẬP KEY ---
     document.getElementById("btnOpenConfig").addEventListener("click", () => {
@@ -477,10 +655,13 @@
       config.secretKey = document.getElementById("cfgSecretKey").value.trim();
       config.cooldownSec = Math.max(1, parseInt(document.getElementById("cfgCooldown").value, 10) || 4);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
-      if (suggestApi) suggestApi.sync();
+      loadScanCustomers(true);
       document.getElementById("configModal").classList.remove("open");
       updateStatus("success", "✅ Đã lưu mã bảo mật", "Sẵn sàng quét và lưu điểm thẳng vào Google Sheet.", "Sẵn sàng");
     });
+
+    updateScanCustomerCount();
+    loadScanCustomers(false);
   </script>
 </body>
 </html>
