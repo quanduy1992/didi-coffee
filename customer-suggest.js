@@ -113,20 +113,24 @@
     }).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0)).slice(0, 12);
   }
 
-  function syncFromScript(onDone) {
-    if (!SCRIPT_URL || isLoading) { if (onDone) onDone(); return; }
+  function syncFromScript(onDone, force) {
+    if (!SCRIPT_URL) { if (onDone) onDone("no_url"); return; }
+    if (isLoading && !force) { if (onDone) onDone("busy"); return; }
     isLoading = true;
     const cb = "didiCustCb_" + Date.now() + "_" + Math.floor(Math.random() * 1e5);
     const s = document.createElement("script");
-    const finish = () => {
+    let finished = false;
+    const finish = (reason) => {
+      if (finished) return;
+      finished = true;
       isLoading = false;
+      clearTimeout(tid);
       if (s.parentNode) s.parentNode.removeChild(s);
       try { delete global[cb]; } catch (e) { global[cb] = undefined; }
-      if (onDone) onDone();
+      if (onDone) onDone(reason || "done");
     };
-    const tid = setTimeout(finish, 12000);
+    const tid = setTimeout(() => finish("timeout"), 12000);
     global[cb] = function (res) {
-      clearTimeout(tid);
       const rows = (res && res.status === "SUCCESS" && Array.isArray(res.customers))
         ? res.customers : ((res && (res.customers || res.data || res.list)) || []);
       if (Array.isArray(rows)) {
@@ -139,11 +143,16 @@
           isVip: Boolean(r.isVip || String(r.vip || "").toUpperCase() === "VIP")
         }));
       }
-      finish();
+      finish(Array.isArray(rows) && rows.length ? "ok" : "empty");
     };
-    const qs = new URLSearchParams({ action: "get_order_init", secret_key: getSecretKey(), callback: cb, t: String(Date.now()) });
+    const qs = new URLSearchParams({
+      action: "get_order_init",
+      secret_key: getSecretKey(),
+      callback: cb,
+      t: String(Date.now())
+    });
     s.src = SCRIPT_URL + (SCRIPT_URL.includes("?") ? "&" : "?") + qs.toString();
-    s.onerror = finish;
+    s.onerror = () => finish("error");
     document.body.appendChild(s);
   }
 
@@ -157,11 +166,22 @@
 
     let activeIdx = -1;
 
-    function updateCount() {
+    function updateCount(reason) {
       if (!countEl) return;
       const n = Object.keys(customerCache).length;
-      countEl.textContent = isLoading ? "Đang tải danh sách khách..."
-        : (n > 0 ? `✓ Đã nạp ${n} khách (gõ tên / SĐT / mã để chọn)` : "Chưa có DS khách — bấm Nạp DS");
+      if (isLoading) {
+        countEl.textContent = "Đang tải danh sách khách...";
+      } else if (reason === "timeout") {
+        countEl.textContent = "⚠️ Quá giờ tải DS — bấm Nạp DS lại";
+      } else if (reason === "error") {
+        countEl.textContent = "❌ Lỗi kết nối DS — kiểm tra Script/Key";
+      } else if (reason === "no_url") {
+        countEl.textContent = "⚠️ Thiếu SCRIPT_URL trong config.js";
+      } else {
+        countEl.textContent = n > 0
+          ? `✓ Đã nạp ${n} khách (gõ tên / SĐT / mã để chọn)`
+          : "Chưa có DS khách — bấm Nạp DS";
+      }
     }
 
     function close() { listEl.classList.remove("open"); activeIdx = -1; }
@@ -221,17 +241,25 @@
 
     if (syncBtn) {
       syncBtn.addEventListener("click", () => {
+        const oldText = syncBtn.textContent;
+        syncBtn.disabled = true;
+        syncBtn.textContent = "⏳ Đang nạp...";
         updateCount();
-        syncFromScript(() => { updateCount(); if (document.activeElement === inputEl) render(inputEl.value); });
+        syncFromScript((reason) => {
+          syncBtn.disabled = false;
+          syncBtn.textContent = oldText;
+          updateCount(reason);
+          if (document.activeElement === inputEl) render(inputEl.value);
+        }, true);
       });
     }
 
     updateCount();
-    syncFromScript(updateCount);
+    syncFromScript((reason) => updateCount(reason));
 
     return {
       close,
-      sync: () => { updateCount(); syncFromScript(updateCount); },
+      sync: () => { updateCount(); syncFromScript((reason) => updateCount(reason), true); },
       activeIndex: () => activeIdx
     };
   }
