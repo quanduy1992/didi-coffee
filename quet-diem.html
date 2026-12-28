@@ -6,226 +6,7 @@
   <title>DI DI COFFEE - Quầy Quét QR Tích Điểm</title>
   <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
   <script src="config.js"></script>
-  <style>
-    :root {
-      --bg: #f6f1e9;
-      --card: #fffdf9;
-      --primary: #5c1916;
-      --primary-dark: #43100e;
-      --accent: #b86b35;
-      --text: #2c1810;
-      --muted: #7a6558;
-      --border: #e5d8c8;
-      --success-bg: #e7f6ec;
-      --success-text: #166534;
-      --error-bg: #fde8e8;
-      --error-text: #991b1b;
-    }
-
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-    body {
-      margin: 0;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      padding-bottom: 28px;
-    }
-
-    /* Header */
-    .topbar {
-      background: var(--primary);
-      color: #fff;
-      padding: 12px 16px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      position: sticky;
-      top: 0;
-      z-index: 50;
-      box-shadow: 0 2px 10px rgba(0,0,0,0.12);
-    }
-    .brand { display: flex; align-items: center; gap: 10px; }
-    .brand-icon {
-      width: 36px; height: 36px; border-radius: 50%;
-      background: #fff; color: var(--primary);
-      display: flex; align-items: center; justify-content: center;
-      font-size: 18px; font-weight: bold; flex-shrink: 0;
-    }
-    .brand-title { font-weight: 800; font-size: 15px; letter-spacing: 0.3px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-    .badge {
-      background: rgba(255,255,255,0.18);
-      font-size: 11px; padding: 2px 8px; border-radius: 999px; font-weight: 600;
-    }
-    .top-actions { display: flex; gap: 6px; flex-shrink: 0; }
-    .btn-top {
-      border: 1px solid rgba(255,255,255,0.25);
-      background: rgba(255,255,255,0.12);
-      color: #fff;
-      padding: 7px 11px;
-      border-radius: 10px;
-      font-size: 12.5px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .btn-top.active { background: #fff; color: var(--primary); }
-
-    /* Layout gọn 1 cột ở giữa */
-    .container {
-      max-width: 560px;
-      margin: 16px auto 0;
-      padding: 0 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 14px;
-      box-shadow: 0 2px 8px rgba(44,24,16,0.04);
-    }
-    .card-header {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      margin-bottom: 8px;
-    }
-    .step-label {
-      font-size: 11px; font-weight: 700; text-transform: uppercase;
-      color: var(--accent); letter-spacing: 0.5px;
-    }
-    .card-title { font-size: 15.5px; font-weight: 800; margin: 2px 0 0; }
-    .pill {
-      font-size: 11.5px; font-weight: 600; padding: 4px 10px;
-      border-radius: 999px; background: #f1e7da; color: var(--primary);
-    }
-
-    /* Camera Box */
-    .camera-box {
-      background: #3d0d0b;
-      border-radius: 14px;
-      min-height: 220px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      color: #fff;
-      text-align: center;
-      padding: 16px;
-      position: relative;
-      overflow: hidden;
-    }
-    #reader { width: 100%; border-radius: 10px; overflow: hidden; }
-    #reader video {
-      filter: contrast(1.5) grayscale(100%);
-    }
-    .cam-placeholder { padding: 12px 8px; }
-    .cam-placeholder h3 { margin: 8px 0 6px; font-size: 16px; }
-    .cam-placeholder p { margin: 0 0 14px; font-size: 12.5px; opacity: 0.85; max-width: 300px; }
-    .btn-light {
-      background: #f5c84c; color: #2c1810; border: none;
-      padding: 10px 18px; border-radius: 10px; font-weight: 800; font-size: 13.5px; cursor: pointer;
-    }
-    .btn-stop-cam {
-      margin-top: 10px;
-      background: rgba(255,255,255,0.16);
-      color: #fff;
-      border: 1px solid rgba(255,255,255,0.3);
-      padding: 7px 14px;
-      border-radius: 10px;
-      font-weight: 700;
-      font-size: 12.5px;
-      cursor: pointer;
-    }
-
-    /* Quantity Selector (Thumb zone 1-10) */
-    .qty-row {
-      display: flex; align-items: center; gap: 8px; margin-bottom: 10px;
-    }
-    .btn-step {
-      width: 46px; height: 46px; border-radius: 12px;
-      border: 1px solid var(--border); background: #f5ede2;
-      color: var(--primary); font-size: 22px; font-weight: 800; cursor: pointer;
-      flex-shrink: 0;
-    }
-    .btn-step.plus { background: var(--primary); color: #fff; border-color: var(--primary); }
-    .qty-input-wrap {
-      flex: 1; display: flex; align-items: center; justify-content: center;
-      border: 1.5px solid var(--border); border-radius: 12px; background: #fff;
-      height: 46px; padding: 0 12px;
-    }
-    .qty-input {
-      width: 100%; border: none; outline: none; text-align: center;
-      font-size: 21px; font-weight: 800; color: var(--primary); background: transparent;
-    }
-    .qty-unit { font-size: 12px; color: var(--muted); white-space: nowrap; }
-
-    .quick-grid {
-      display: grid;
-      grid-template-columns: repeat(5, 1fr);
-      gap: 7px;
-      margin-bottom: 8px;
-    }
-    .btn-qty {
-      height: 40px; border-radius: 10px;
-      border: 1px solid var(--border); background: #fff;
-      color: var(--text); font-size: 14.5px; font-weight: 700; cursor: pointer;
-      transition: all 0.12s ease;
-    }
-    .btn-qty.active {
-      background: var(--primary); color: #fff; border-color: var(--primary);
-      box-shadow: 0 2px 6px rgba(92,25,22,0.25);
-    }
-
-    /* Status & Manual Input */
-    .status-box {
-      padding: 12px; border-radius: 12px; background: #f8f2ea;
-      border: 1px solid var(--border); margin-bottom: 12px;
-    }
-    .status-box.success { background: var(--success-bg); border-color: #bbf7d0; color: var(--success-text); }
-    .status-box.error { background: var(--error-bg); border-color: #fecaca; color: var(--error-text); }
-    .status-box.loading { background: #fef9c3; border-color: #fde047; color: #854d0e; }
-    .status-main { font-size: 15.5px; font-weight: 800; margin: 0 0 4px; }
-    .status-sub { font-size: 12.5px; margin: 0; opacity: 0.92; }
-
-    .test-row { display: flex; gap: 8px; }
-    .text-input {
-      flex: 1; height: 42px; border-radius: 10px; border: 1px solid var(--border);
-      padding: 0 12px; font-size: 14px; outline: none;
-    }
-    .btn-primary {
-      background: var(--primary); color: #fff; border: none;
-      padding: 0 16px; height: 42px; border-radius: 10px;
-      font-weight: 700; font-size: 13.5px; cursor: pointer; white-space: nowrap;
-    }
-    .btn-mini {
-      border: 1px solid var(--border); background: #fff; border-radius: 8px;
-      padding: 5px 10px; font-size: 12px; font-weight: 700; color: var(--primary); cursor: pointer;
-    }
-
-    .history-list { list-style: none; padding: 0; margin: 0; max-height: 280px; overflow-y: auto; }
-    .history-item {
-      display: flex; justify-content: space-between; align-items: center;
-      padding: 9px 0; border-bottom: 1px dashed var(--border); font-size: 13px;
-    }
-    .history-item:last-child { border-bottom: none; }
-    .link-clear { font-size: 12px; color: var(--accent); text-decoration: underline; cursor: pointer; background: none; border: none; }
-
-    /* Modal */
-    .modal-backdrop {
-      position: fixed; inset: 0; background: rgba(0,0,0,0.5);
-      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 100;
-    }
-    .modal-backdrop.open { display: flex; }
-    .modal {
-      background: #fff; border-radius: 16px; padding: 18px; width: 100%; max-width: 440px;
-      box-shadow: 0 10px 30px rgba(0,0,0,0.2);
-    }
-    .form-group { margin-bottom: 12px; }
-    .form-group label { display: block; font-size: 12.5px; font-weight: 700; margin-bottom: 5px; }
-    .form-group input { width: 100%; height: 40px; border: 1px solid #ccc; border-radius: 10px; padding: 0 10px; font-size: 13.5px; }
-  </style>
+  <link rel="stylesheet" href="style-index.css">
 </head>
 <body>
 
@@ -269,8 +50,15 @@
       </div>
 
       <div class="test-row">
-        <input type="text" id="manualCodeInput" class="text-input" placeholder="Nhập mã / SĐT khách thủ công..." />
+        <div class="manual-suggest-wrap">
+          <input type="text" id="manualCodeInput" class="text-input" placeholder="Gõ tên, 3 số cuối SĐT hoặc mã DI-..." autocomplete="off" />
+          <div class="customer-suggest-list" id="customerSuggestList" role="listbox"></div>
+        </div>
         <button class="btn-primary" id="btnManualSubmit">⚡ Cộng điểm</button>
+      </div>
+      <div class="suggest-helper-row">
+        <span id="customerCountText">Đang tải danh sách khách...</span>
+        <button type="button" class="btn-mini" id="btnSyncCustomers">🔄 Nạp DS</button>
       </div>
     </section>
 
@@ -325,7 +113,8 @@
   <script>
     // --- LẤY URL TỪ CONFIG.JS & KEY TỪ LOCALSTORAGE ---
     const STORAGE_KEY = "didi_qr_scanner_cfg_v2";
-    const SCRIPT_URL_FROM_CONFIG = (typeof CONFIG !== "undefined" && CONFIG.SCRIPT_URL) ? CONFIG.SCRIPT_URL.trim() : "";
+    const CFG = (typeof CONFIG !== "undefined" && CONFIG) ? CONFIG : {};
+    const SCRIPT_URL_FROM_CONFIG = (CFG.SCRIPT_URL) ? CFG.SCRIPT_URL.trim() : "";
 
     let config = {
       secretKey: "",
@@ -425,9 +214,265 @@
       return text.toUpperCase().trim();
     }
 
+    // --- GỢI Ý KHÁCH HÀNG (LUỒNG GET_ORDER_INIT + CACHE + LỊCH SỬ CA) ---
+    const CUSTOMER_CACHE_KEY = "didi_qr_customer_cache_v1";
+    const manualCodeInputEl = document.getElementById("manualCodeInput");
+    const customerSuggestListEl = document.getElementById("customerSuggestList");
+    const customerCountTextEl = document.getElementById("customerCountText");
+    let customerCache = {};
+    let suggestActiveIndex = -1;
+    let isLoadingCustomers = false;
+
+    try {
+      const parsedCache = JSON.parse(localStorage.getItem(CUSTOMER_CACHE_KEY));
+      if (parsedCache && typeof parsedCache === "object") customerCache = parsedCache;
+    } catch (e) {}
+
+    (function seedConfigCustomers() {
+      const list = CFG.CUSTOMER_LIST || CFG.CUSTOMERS || [];
+      if (!Array.isArray(list)) return;
+      list.forEach(item => {
+        if (!item) return;
+        const code = String(item.code || item.key || item.ma_khach || item.ma || item.id || "").toUpperCase().trim();
+        if (!code) return;
+        upsertCustomerSuggestion({
+          code,
+          name: item.name || item.ten || code,
+          phone: item.phone || item.sdt || "",
+          points: item.points ?? item.diem,
+          tk: item.tk,
+          isVip: Boolean(item.isVip || String(item.vip || "").toUpperCase() === "VIP")
+        });
+      });
+    })();
+
+    function saveCustomerCache() {
+      try {
+        localStorage.setItem(CUSTOMER_CACHE_KEY, JSON.stringify(customerCache));
+      } catch (e) {}
+    }
+
+    function updateCustomerCountLabel() {
+      if (!customerCountTextEl) return;
+      const total = Object.keys(customerCache).length;
+      if (isLoadingCustomers) {
+        customerCountTextEl.textContent = "Đang tải danh sách khách...";
+      } else if (total > 0) {
+        customerCountTextEl.textContent = `✓ Đã nạp ${total} khách (gõ tên / SĐT / mã để chọn)`;
+      } else {
+        customerCountTextEl.textContent = "Chưa có danh sách khách — bấm Nạp DS";
+      }
+    }
+
+    function upsertCustomerSuggestion(raw) {
+      if (!raw) return;
+      const normCode = String(raw.code || raw.key || raw.ma_khach || raw.ma || "").toUpperCase().trim();
+      if (!normCode) return;
+      const prev = customerCache[normCode] || {};
+      const ptsNum = (raw.points !== undefined && raw.points !== null && !Number.isNaN(Number(raw.points)))
+        ? Number(raw.points)
+        : (prev.points ?? null);
+      const tkNum = (raw.tk !== undefined && raw.tk !== null && !Number.isNaN(Number(raw.tk)))
+        ? Number(raw.tk)
+        : (prev.tk ?? null);
+      const vipFlag = (typeof raw.isVip === "boolean")
+        ? raw.isVip
+        : (raw.vip !== undefined ? String(raw.vip).toUpperCase() === "VIP" : Boolean(prev.isVip));
+
+      customerCache[normCode] = {
+        code: normCode,
+        name: String(raw.name || raw.ten || prev.name || normCode).trim(),
+        phone: String(raw.phone || raw.sdt || prev.phone || "").trim(),
+        points: ptsNum,
+        tk: tkNum,
+        isVip: vipFlag,
+        updatedAt: Date.now()
+      };
+      saveCustomerCache();
+    }
+
+    function stripVietnameseTone(str) {
+      return String(str || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/đ/g, "d")
+        .replace(/Đ/g, "D")
+        .toLowerCase();
+    }
+
+    function getCustomerCandidates(queryText) {
+      const merged = Object.assign({}, customerCache);
+      historyLogs.forEach(h => {
+        const c = (h.code || "").toUpperCase().trim();
+        if (!c) return;
+        if (!merged[c]) {
+          merged[c] = { code: c, name: h.name || c, phone: "", points: h.total, tk: null, isVip: false, updatedAt: 0 };
+        } else if (typeof h.total === "number") {
+          merged[c].points = h.total;
+        }
+      });
+
+      const qRaw = String(queryText || "").trim();
+      const qNoTone = stripVietnameseTone(qRaw);
+      const qDigits = qRaw.replace(/\D/g, "");
+
+      return Object.values(merged)
+        .filter(item => {
+          if (!qNoTone) return true;
+          const codeMatch = stripVietnameseTone(item.code).includes(qNoTone);
+          const nameMatch = stripVietnameseTone(item.name).includes(qNoTone);
+          const phoneDigits = String(item.phone || "").replace(/\D/g, "");
+          const phoneMatch = qDigits ? phoneDigits.includes(qDigits) : false;
+          return codeMatch || nameMatch || phoneMatch;
+        })
+        .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))
+        .slice(0, 12);
+    }
+
+    function renderCustomerSuggestions(queryText) {
+      if (!customerSuggestListEl) return;
+      const items = getCustomerCandidates(queryText);
+      suggestActiveIndex = -1;
+
+      if (!items.length) {
+        customerSuggestListEl.innerHTML = `<div class="customer-suggest-empty">${isLoadingCustomers ? "Đang tải danh sách khách..." : "Không tìm thấy khách phù hợp."}</div>`;
+        customerSuggestListEl.classList.add("open");
+        return;
+      }
+
+      customerSuggestListEl.innerHTML = items.map((item, idx) => {
+        const ptsLabel = (item.points !== null && typeof item.points !== "undefined")
+          ? `${Math.round(Number(item.points) * 100) / 100} điểm`
+          : "— điểm";
+        const tkLabel = (item.tk !== null && typeof item.tk !== "undefined")
+          ? ` • TK: ${Number(item.tk).toLocaleString("vi-VN")}đ`
+          : "";
+        const phoneLabel = item.phone ? ` • SĐT: ${item.phone}` : "";
+        const vipTag = item.isVip ? " • VIP" : "";
+        return `
+          <div class="customer-suggest-item" data-index="${idx}" data-code="${item.code}">
+            <div>
+              <div class="customer-suggest-name">${item.name} (${item.code})</div>
+              <div class="customer-suggest-meta">${ptsLabel}${vipTag}${phoneLabel}${tkLabel}</div>
+            </div>
+            <div class="customer-suggest-badge">${item.code}</div>
+          </div>
+        `;
+      }).join("");
+
+      customerSuggestListEl.querySelectorAll(".customer-suggest-item").forEach(el => {
+        el.addEventListener("mousedown", (e) => {
+          e.preventDefault();
+          const chosenCode = el.dataset.code || "";
+          const info = customerCache[chosenCode];
+          manualCodeInputEl.value = info && info.name && info.name !== chosenCode
+            ? `${info.name} (${chosenCode})`
+            : chosenCode;
+          closeCustomerSuggestions();
+        });
+      });
+
+      customerSuggestListEl.classList.add("open");
+    }
+
+    function closeCustomerSuggestions() {
+      if (customerSuggestListEl) customerSuggestListEl.classList.remove("open");
+      suggestActiveIndex = -1;
+    }
+
+    function syncCustomersFromScript() {
+      if (!SCRIPT_URL_FROM_CONFIG || isLoadingCustomers) return;
+      isLoadingCustomers = true;
+      updateCustomerCountLabel();
+      const cbName = "didiCustInitCb_" + Date.now() + "_" + Math.floor(Math.random() * 100000);
+      const s = document.createElement("script");
+      const done = () => {
+        isLoadingCustomers = false;
+        updateCustomerCountLabel();
+        if (s.parentNode) s.parentNode.removeChild(s);
+        try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+      };
+      const tid = setTimeout(done, 12000);
+      window[cbName] = function(res) {
+        clearTimeout(tid);
+        done();
+        const rows = (res && res.status === "SUCCESS" && Array.isArray(res.customers))
+          ? res.customers
+          : ((res && (res.customers || res.data || res.list)) || []);
+        if (Array.isArray(rows) && rows.length) {
+          rows.forEach(r => {
+            if (!r) return;
+            upsertCustomerSuggestion({
+              code: r.key || r.code || r.ma || r.ma_khach,
+              name: r.name || r.ten,
+              phone: r.phone || r.sdt,
+              points: r.points ?? r.diem,
+              tk: r.tk,
+              isVip: Boolean(r.isVip || String(r.vip || "").toUpperCase() === "VIP")
+            });
+          });
+          updateCustomerCountLabel();
+          if (document.activeElement === manualCodeInputEl) {
+            renderCustomerSuggestions(manualCodeInputEl.value);
+          }
+        }
+      };
+      const params = new URLSearchParams({
+        action: "get_order_init",
+        secret_key: config.secretKey || "",
+        callback: cbName,
+        t: String(Date.now())
+      });
+      s.src = SCRIPT_URL_FROM_CONFIG + (SCRIPT_URL_FROM_CONFIG.includes("?") ? "&" : "?") + params.toString();
+      s.onerror = done;
+      document.body.appendChild(s);
+    }
+
+    if (manualCodeInputEl) {
+      manualCodeInputEl.addEventListener("focus", () => renderCustomerSuggestions(manualCodeInputEl.value));
+      manualCodeInputEl.addEventListener("input", () => renderCustomerSuggestions(manualCodeInputEl.value));
+      manualCodeInputEl.addEventListener("blur", () => setTimeout(closeCustomerSuggestions, 140));
+      manualCodeInputEl.addEventListener("keydown", (e) => {
+        if (!customerSuggestListEl || !customerSuggestListEl.classList.contains("open")) return;
+        const rows = Array.from(customerSuggestListEl.querySelectorAll(".customer-suggest-item"));
+        if (!rows.length) return;
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          suggestActiveIndex = (suggestActiveIndex + 1) % rows.length;
+        } else if (e.key === "ArrowUp") {
+          e.preventDefault();
+          suggestActiveIndex = (suggestActiveIndex - 1 + rows.length) % rows.length;
+        } else if (e.key === "Enter" && suggestActiveIndex >= 0) {
+          e.preventDefault();
+          const chosenCode = rows[suggestActiveIndex].dataset.code || "";
+          const info = customerCache[chosenCode];
+          manualCodeInputEl.value = info && info.name && info.name !== chosenCode
+            ? `${info.name} (${chosenCode})`
+            : chosenCode;
+          closeCustomerSuggestions();
+          return;
+        } else if (e.key === "Escape") {
+          closeCustomerSuggestions();
+          return;
+        } else {
+          return;
+        }
+        rows.forEach((r, i) => r.classList.toggle("active", i === suggestActiveIndex));
+      });
+    }
+
+    const btnSyncCustomersEl = document.getElementById("btnSyncCustomers");
+    if (btnSyncCustomersEl) {
+      btnSyncCustomersEl.addEventListener("click", () => {
+        syncCustomersFromScript();
+        renderCustomerSuggestions(manualCodeInputEl ? manualCodeInputEl.value : "");
+      });
+    }
+
     // --- GỬI DỮ LIỆU LÊN GOOGLE APPS SCRIPT BẰNG JSONP ---
     function sendPointsToSheet(rawQrText) {
-      const keyKhach = extractCustomerKey(rawQrText);
+      const parenMatch = String(rawQrText || "").match(/\(([A-Za-z0-9_-]+)\)\s*$/);
+      const keyKhach = extractCustomerKey(parenMatch ? parenMatch[1] : rawQrText);
       if (!keyKhach) return;
 
       const now = Date.now();
@@ -474,6 +519,13 @@
         if (res && res.status === "SUCCESS" && res.mode !== "VIEW") {
           playBeep(true);
           const totalPts = Number(res.points) || qtyToSend;
+          upsertCustomerSuggestion({
+            code: keyKhach,
+            name: res.name,
+            points: totalPts,
+            tk: res.tk,
+            isVip: res.vip === "VIP"
+          });
           updateStatus(
             "success",
             `✅ Đã cộng +${qtyToSend} điểm cho ${keyKhach}`,
@@ -648,11 +700,12 @@
       lastScanCode = "";
       sendPointsToSheet(val);
       inputEl.value = "";
+      closeCustomerSuggestions();
     }
 
     document.getElementById("btnManualSubmit").addEventListener("click", submitManualCode);
     document.getElementById("manualCodeInput").addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
+      if (e.key === "Enter" && suggestActiveIndex < 0) {
         e.preventDefault();
         submitManualCode();
       }
@@ -673,9 +726,13 @@
       config.secretKey = document.getElementById("cfgSecretKey").value.trim();
       config.cooldownSec = Math.max(1, parseInt(document.getElementById("cfgCooldown").value, 10) || 4);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+      syncCustomersFromScript();
       document.getElementById("configModal").classList.remove("open");
       updateStatus("success", "✅ Đã lưu mã bảo mật", "Sẵn sàng quét và lưu điểm thẳng vào Google Sheet.", "Sẵn sàng");
     });
+
+    updateCustomerCountLabel();
+    syncCustomersFromScript();
   </script>
 </body>
 </html>
