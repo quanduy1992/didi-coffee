@@ -198,12 +198,17 @@
     }
 
     function hasValidCustomerName(name, code) {
-      const n = String(name || "").trim();
+      const n = String(name || "")
+        .replace(/[\u200B-\u200D\uFEFF]/g, "")
+        .trim();
       const c = String(code || "").trim().toUpperCase();
       if (!n) return false;
-      if (n.toUpperCase() === c) return false;
-      if (["#N/A", "N/A", "NULL", "UNDEFINED", "-"].includes(n.toUpperCase())) return false;
-      return true;
+      const upper = n.toUpperCase();
+      if (upper === c) return false;
+      if (["#N/A", "N/A", "NULL", "UNDEFINED", "-", "—", "–", "...", "NONE", "KHÁCH LẺ"].includes(upper)) {
+        return false;
+      }
+      return /[A-Za-zÀ-ỹ0-9]/.test(n);
     }
 
     function upsertScanCustomer(raw) {
@@ -332,6 +337,10 @@
         const rows = (res && res.status === "SUCCESS" && Array.isArray(res.customers))
           ? res.customers : ((res && (res.customers || res.data || res.list)) || []);
         if (Array.isArray(rows)) {
+          if (force) {
+            scanCustomers = {};
+            saveScanCustomers();
+          }
           rows.forEach(r => r && upsertScanCustomer({
             code: r.key || r.code || r.ma || r.ma_khach,
             name: r.name || r.ten,
