@@ -197,22 +197,46 @@
         .toLowerCase();
     }
 
+    function hasValidCustomerName(name, code) {
+      const n = String(name || "").trim();
+      const c = String(code || "").trim().toUpperCase();
+      if (!n) return false;
+      if (n.toUpperCase() === c) return false;
+      if (["#N/A", "N/A", "NULL", "UNDEFINED", "-"].includes(n.toUpperCase())) return false;
+      return true;
+    }
+
     function upsertScanCustomer(raw) {
       if (!raw) return;
       const code = String(raw.code || raw.key || raw.ma_khach || raw.ma || "").toUpperCase().trim();
       if (!code) return;
       const prev = scanCustomers[code] || {};
+      const name = String(raw.name || raw.ten || prev.name || "").trim();
+      if (!hasValidCustomerName(name, code)) {
+        if (scanCustomers[code]) {
+          delete scanCustomers[code];
+          saveScanCustomers();
+        }
+        return;
+      }
       const pts = (raw.points !== undefined && raw.points !== null && !Number.isNaN(Number(raw.points)))
         ? Number(raw.points) : (prev.points ?? null);
       scanCustomers[code] = {
         code,
-        name: String(raw.name || raw.ten || prev.name || code).trim(),
+        name,
         phone: String(raw.phone || raw.sdt || prev.phone || "").trim(),
         points: pts,
         updatedAt: Date.now()
       };
       saveScanCustomers();
     }
+
+    // Dọn sạch các mục cũ không có tên thật khi mở trang
+    Object.keys(scanCustomers).forEach(k => {
+      const it = scanCustomers[k];
+      if (!it || !hasValidCustomerName(it.name, it.code || k)) delete scanCustomers[k];
+    });
+    saveScanCustomers();
 
     function updateScanCustomerCount(reason) {
       const n = Object.keys(scanCustomers).length;
@@ -240,12 +264,15 @@
       const merged = Object.assign({}, scanCustomers);
       historyLogs.forEach(h => {
         const c = String(h.code || "").toUpperCase().trim();
-        if (c && !merged[c]) merged[c] = { code: c, name: h.name || c, phone: "", points: h.total, updatedAt: 0 };
+        if (c && !merged[c] && hasValidCustomerName(h.name, c)) {
+          merged[c] = { code: c, name: h.name, phone: "", points: h.total, updatedAt: 0 };
+        }
       });
       const q = String(query || "").trim();
       const qNoTone = stripTone(q);
       const qDigits = q.replace(/\D/g, "");
       const items = Object.values(merged).filter(it => {
+        if (!hasValidCustomerName(it.name, it.code)) return false;
         if (!qNoTone) return true;
         const ph = String(it.phone || "").replace(/\D/g, "");
         return stripTone(it.code).includes(qNoTone) || stripTone(it.name).includes(qNoTone) || (qDigits && ph.includes(qDigits));
@@ -270,7 +297,7 @@
           e.preventDefault();
           const code = el.dataset.code || "";
           const info = scanCustomers[code];
-          manualCodeInput.value = (info && info.name && info.name !== code) ? `${info.name} (${code})` : code;
+          manualCodeInput.value = (info && hasValidCustomerName(info.name, code)) ? `${info.name} (${code})` : code;
           closeSuggestList();
         });
       });
@@ -333,7 +360,7 @@
             e.preventDefault();
             const code = rows[suggestActiveIdx].dataset.code || "";
             const info = scanCustomers[code];
-            manualCodeInput.value = (info && info.name && info.name !== code) ? `${info.name} (${code})` : code;
+            manualCodeInput.value = (info && hasValidCustomerName(info.name, code)) ? `${info.name} (${code})` : code;
             closeSuggestList();
             return;
           }
