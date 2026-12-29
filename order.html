@@ -113,6 +113,39 @@
             return Math.round(val * 100) / 100;
         }
 
+        function formatOrderDateOnly(item) {
+            const raw = (item && (item.time || item.date || item.createdAt || item.timestamp)) || "";
+            const str = String(raw).trim();
+            if (!str) return "";
+
+            // Khớp dạng "HH:mm dd/MM/yyyy" hoặc "dd/MM/yyyy HH:mm" hoặc "dd/MM/yyyy"
+            const dmyFull = str.match(/\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/);
+            if (dmyFull) {
+                const dd = dmyFull[1].padStart(2, "0");
+                const mm = dmyFull[2].padStart(2, "0");
+                return dd + "/" + mm + "/" + dmyFull[3];
+            }
+
+            // Khớp dạng "yyyy-MM-dd"
+            const ymdFull = str.match(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/);
+            if (ymdFull) {
+                const dd = ymdFull[3].padStart(2, "0");
+                const mm = ymdFull[2].padStart(2, "0");
+                return dd + "/" + mm + "/" + ymdFull[1];
+            }
+
+            // Khớp dạng "HH:mm dd/MM" (script hiện tại chưa có năm -> lấy năm hiện tại)
+            const dmShort = str.match(/\b(\d{1,2})\/(\d{1,2})\b/);
+            if (dmShort) {
+                const dd = dmShort[1].padStart(2, "0");
+                const mm = dmShort[2].padStart(2, "0");
+                const yyyy = String(new Date().getFullYear());
+                return dd + "/" + mm + "/" + yyyy;
+            }
+
+            return str;
+        }
+
         function renderMenuButtons() {
             const grid = document.getElementById("menuGrid");
             grid.innerHTML = "";
@@ -433,12 +466,14 @@
                 div.className = "pending-item";
                 const payLabel = item.payMode === "TIEN_MAT" ? "Tiền mặt" : "Trừ TK";
                 const orderIdVal = item.orderId || item.key || "";
+                const dateOnly = formatOrderDateOnly(item);
+                const dateSuffix = dateOnly ? ` <span style="color:#8d6e63;">(${dateOnly})</span>` : "";
 
                 const mainDiv = document.createElement("div");
                 mainDiv.className = "pending-main";
                 mainDiv.innerHTML = `
                     <strong>${item.name} (${item.key})</strong> • ${item.totalCups} ly (${formatVnd(item.totalMoney)} - ${payLabel})<br>
-                    <span style="color:#5d4037;">${item.itemsText}</span>
+                    <span style="color:#5d4037;">${item.itemsText}</span>${dateSuffix}
                 `;
 
                 const actionsDiv = document.createElement("div");
