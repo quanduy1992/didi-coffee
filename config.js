@@ -17,8 +17,8 @@ const CONFIG = {
     BANK_NAME: "MB Bank",
     REDEEM_POINTS: 20,
     VIP_DISCOUNT: 2,
-    SPIN_POINTS: 220,
-    GIFT_POINTS: 330,
+    SPIN_POINTS: 230,
+    GIFT_POINTS: 380,
     POINTS_PER_CODE: 1,
     LEVEL_1: 15,
     LEVEL_2: 50, // Ví dụ: mốc 2 là 20 điểm
