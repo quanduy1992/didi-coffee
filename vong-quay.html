@@ -234,16 +234,21 @@
         
             const urlParams = new URLSearchParams(window.location.search);
             const keyFromUrl = (urlParams.get('key') || urlParams.get('secret_key') || urlParams.get('secret') || "").trim();
-            const keyFromLocal = (typeof localStorage !== "undefined")
-                ? (localStorage.getItem('didi_last_view_key') || "").trim()
-                : "";
             const keyFromSession = (typeof sessionStorage !== "undefined")
                 ? (sessionStorage.getItem('didi_active_view_key') || "").trim()
                 : "";
+            const keyFromLocal = (typeof localStorage !== "undefined")
+                ? (localStorage.getItem('didi_last_view_key') || "").trim()
+                : "";
+            const keyFromFallback = (typeof viewCardKeyForBack !== "undefined") ? String(viewCardKeyForBack || "").trim() : "";
         
-            const targetKey = keyFromUrl || keyFromLocal || keyFromSession || viewCardKeyForBack;
+            const targetKey = keyFromUrl || keyFromSession || keyFromLocal || keyFromFallback;
         
             if (targetKey) {
+                try {
+                    sessionStorage.setItem('didi_active_view_key', targetKey);
+                    localStorage.setItem('didi_last_view_key', targetKey);
+                } catch (err) {}
                 window.location.href = 'index.html?key=' + encodeURIComponent(targetKey);
             } else {
                 window.location.href = 'index.html';
@@ -253,7 +258,10 @@
             const urlParams = new URLSearchParams(window.location.search);
             const fromUrl = (urlParams.get('key') || urlParams.get('secret_key') || urlParams.get('secret') || "").trim();
             if (fromUrl) {
-                try { sessionStorage.setItem('didi_active_view_key', fromUrl); } catch (e) {}
+                try {
+                    sessionStorage.setItem('didi_active_view_key', fromUrl);
+                    localStorage.setItem('didi_last_view_key', fromUrl);
+                } catch (e) {}
                 return fromUrl;
             }
             try {
