@@ -859,7 +859,7 @@
             font-weight: 700;
             min-height: 18px;
         }
-/* --- ÉP 3 NÚT NẰM NGANG 1 DÒNG BẰNG FLOAT, NÚT CUỐI GIỮ NGUYÊN --- */
+/* --- ÉP 3 NÚT NẰM NGANG 1 DÒNG BẰNG FLOAT, NÚT CUỐI GIỮ NGUYÊN --- 
 .view-redeem-cf:not(#viewDoiQuaTetBtn) {
     float: left;
     display: flex;
@@ -883,7 +883,7 @@
     display: block;
     width: 100%;
     margin-right: 0;
-}
+}*/
 /* --- CHỈ BỔ SUNG NÚT ĐỔI ĐIỂM 2026 --- */
 #viewDoiDiem2026Btn.view-redeem-cf::before {
     content: "⏳ ";
@@ -1038,7 +1038,7 @@
     font-size: 15px;
     cursor: pointer;
   }
-/* Bổ sung fix viền .view-profile-card khi ẩn nút 380 điểm */
+/* Bổ sung fix viền .view-profile-card khi ẩn nút 380 điểm 
 #viewProfileCard {
     position: relative;
     overflow: hidden;
@@ -1053,4 +1053,4 @@
 
 #viewProfileCard > .view-redeem-cf {
     margin-bottom: 8px;
-}
+}*/
