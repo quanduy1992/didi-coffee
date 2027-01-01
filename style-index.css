@@ -1038,7 +1038,7 @@
     font-size: 15px;
     cursor: pointer;
   }
-/* Bổ sung fix viền .view-profile-card khi ẩn nút 380 điểm 
+/* Bổ sung fix viền .view-profile-card khi ẩn nút 380 điểm */
 #viewProfileCard {
     position: relative;
     overflow: hidden;
@@ -1053,4 +1053,4 @@
 
 #viewProfileCard > .view-redeem-cf {
     margin-bottom: 8px;
-}*/
+}
