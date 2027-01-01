@@ -1038,3 +1038,19 @@
     font-size: 15px;
     cursor: pointer;
   }
+/* Bổ sung fix viền .view-profile-card khi ẩn nút 380 điểm */
+#viewProfileCard {
+    position: relative;
+    overflow: hidden;
+    padding-bottom: 16px;
+}
+
+#viewProfileCard::after {
+    content: "";
+    display: table;
+    clear: both;
+}
+
+#viewProfileCard > .view-redeem-cf {
+    margin-bottom: 8px;
+}
